@@ -1,0 +1,214 @@
+const fs = require('fs');
+const path = require('path');
+const { exec } = require('child_process');  // 引入 Node.js child_process 模块
+
+const directoryPath = 'H:\\new';  // 修改为你要搜索的目录
+const outputFile = path.join(__dirname, 'folders.txt');  // 输出文件路径
+let currentPage = 0;  // 当前分页页数
+const foldersPerPage = 10;  // 每页展示的文件夹数
+
+// 递归获取指定目录下的所有文件夹
+function getFolders(dir) {
+    let results = [];
+    const list = fs.readdirSync(dir);
+    list.forEach(file => {
+        const filePath = path.join(dir, file);
+        const stat = fs.statSync(filePath);
+
+        if (stat && stat.isDirectory()) {
+            results.push(filePath);  // 记录文件夹路径
+            // 递归获取子目录中的文件夹
+            results = results.concat(getFolders(filePath));
+        }
+    });
+    return results;
+}
+
+// 将文件夹列表写入文件
+function saveFoldersToFile(folders) {
+    const folderList = folders.join('\n');  // 将文件夹路径连接成字符串，每个路径一行
+    fs.writeFileSync(outputFile, folderList, 'utf-8');  // 同步写入文件
+    console.log(`文件夹列表已保存至: ${outputFile}`);
+}
+
+// 获取文件夹中的文件（图片和视频）
+function getFilesInFolder(folder) {
+    let files = { videos: [], images: [] };
+    const list = fs.readdirSync(folder);
+    list.forEach(file => {
+        const filePath = path.join(folder, file);
+        const ext = path.extname(file).toLowerCase();
+        if (['.mp4', '.avi', '.mkv'].includes(ext)) {
+            files.videos.push(filePath);
+        } else if (['.jpg', '.jpeg', '.png', '.gif'].includes(ext)) {
+            files.images.push(filePath);
+        }
+    });
+    return files;
+}
+
+// 打开文件夹
+function openFolder(folder) {
+    const command = process.platform === 'win32' ? `explorer "${folder}"` : `open "${folder}"`;  // 根据操作系统选择打开命令
+    exec(command, (err) => {
+        if (err) {
+            console.error('打开文件夹时出错:', err);
+        }
+    });
+}
+
+// 显示内容，包括文件夹、图片、视频路径
+function displayContent() {
+    const contentDiv = document.getElementById('content');
+    const folders = getFolders(directoryPath);
+
+    // 将文件夹列表写入文件
+    saveFoldersToFile(folders);
+
+    // 计算当前页需要展示的文件夹
+    const foldersToDisplay = folders.slice(currentPage * foldersPerPage, (currentPage + 1) * foldersPerPage);
+
+    // 清空当前页面内容
+    contentDiv.innerHTML = '';
+
+    foldersToDisplay.forEach(folder => {
+        const folderDiv = document.createElement('div');
+        folderDiv.className = 'folder';
+        
+        const folderName = path.basename(folder);
+        const folderTitle = document.createElement('h3');
+        folderTitle.innerText = folderName;
+
+        // 创建打开文件夹按钮
+        const openButton = document.createElement('button');
+        openButton.innerText = '打开';
+        openButton.className = 'open-btn';  // 添加一个类来控制按钮样式
+        openButton.onclick = () => openFolder(folder);  // 点击按钮时调用打开文件夹函数
+        
+        // 把标题和按钮放在同一行内
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'folder-title';
+        titleDiv.appendChild(folderTitle);
+        titleDiv.appendChild(openButton);
+
+        folderDiv.appendChild(titleDiv);  // 文件夹的标题和按钮放在同一个 div 里
+
+        // 获取当前文件夹中的图片和视频
+        const { videos, images } = getFilesInFolder(folder);
+
+        // 优先展示图片
+        images.forEach(image => {
+            const imgElement = document.createElement('img');
+            imgElement.src = image;
+            imgElement.className = 'image';
+            folderDiv.appendChild(imgElement);
+        });
+
+        // 只显示视频路径，避免占用过多内存
+        if (videos.length > 0) {
+            const videoPathList = document.createElement('div');
+            videoPathList.className = 'video-paths';
+            videoPathList.innerHTML = `<strong>Videos in ${folderName}:</strong><br>` + 
+                                      videos.map(video => `<p>${video}</p>`).join('');
+            folderDiv.appendChild(videoPathList);
+        }
+
+        // 将文件夹内容添加到页面
+        contentDiv.appendChild(folderDiv);
+    });
+
+    // 添加分页按钮并固定在页面底部
+    const paginationDiv = document.createElement('div');
+    paginationDiv.className = 'pagination';
+
+    // 上一页按钮
+    if (currentPage > 0) {
+        const prevButton = document.createElement('button');
+        prevButton.innerText = 'Previous';
+        prevButton.onclick = () => {
+            currentPage--;
+            displayContent();  // 重新加载上一页
+        };
+        paginationDiv.appendChild(prevButton);
+    }
+
+    // 下一页按钮
+    if ((currentPage + 1) * foldersPerPage < folders.length) {
+        const nextButton = document.createElement('button');
+        nextButton.innerText = 'Next';
+        nextButton.onclick = () => {
+            currentPage++;
+            displayContent();  // 重新加载下一页
+        };
+        paginationDiv.appendChild(nextButton);
+    }
+
+    // 将分页按钮添加到页面
+    contentDiv.appendChild(paginationDiv);
+
+    // 自动滚动到页面顶部
+    window.scrollTo(0, 0);
+}
+
+// 为键盘上下箭头添加事件监听，切换分页
+function handleKeyDown(event) {
+    if (event.key === 'ArrowUp' && currentPage > 0) {
+        currentPage--;
+        displayContent();
+    } else if (event.key === 'ArrowDown' && (currentPage + 1) * foldersPerPage < getFolders(directoryPath).length) {
+        currentPage++;
+        displayContent();
+    }
+}
+
+// 启动显示内容
+displayContent();
+
+// 为页面添加键盘事件监听
+window.addEventListener('keydown', handleKeyDown);
+
+// CSS 样式：分页按钮固定在页面底部
+const style = document.createElement('style');
+style.innerHTML = `
+    .pagination {
+        position: fixed;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+    }
+
+    .pagination button {
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    .folder-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .folder-title h3 {
+        margin: 0;
+    }
+
+    .open-btn {
+        font-size: 12px;
+        padding: 5px 10px;
+        margin-left: 10px;
+        cursor: pointer;
+        background-color: #f0f0f0;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+    }
+
+    button {
+        padding: 5px 10px;
+        margin-left: 10px;
+        cursor: pointer;
+    }
+`;
+document.head.appendChild(style);
