@@ -7,6 +7,8 @@ const outputFile = path.join(__dirname, 'folders.txt');  // 输出文件路径
 let currentPage = 0;  // 当前分页页数
 const foldersPerPage = 10;  // 每页展示的文件夹数
 let totalPages = 0;  // 总页数
+let imagesToDisplay = [];  // 当前文件夹内的所有图片
+let currentImageIndex = 0;  // 当前展示的图片索引
 
 // 递归获取指定目录下的所有文件夹
 function getFolders(dir) {
@@ -113,12 +115,14 @@ function displayContent() {
 
         // 获取当前文件夹中的图片和视频
         const { videos, images } = getFilesInFolder(folder);
+        imagesToDisplay = images;  // 记录当前文件夹的所有图片
 
         // 优先展示图片
-        images.forEach(image => {
+        images.forEach((image, index) => {
             const imgElement = document.createElement('img');
             imgElement.src = image;
             imgElement.className = 'image';
+            imgElement.onclick = () => openImage(index);  // 点击图片时放大
             folderDiv.appendChild(imgElement);
         });
 
@@ -187,22 +191,55 @@ function displayContent() {
     window.scrollTo(0, 0);
 }
 
-// 为键盘上下箭头添加事件监听，切换分页
+// 打开放大的图片
+function openImage(index) {
+    const image = imagesToDisplay[index];
+
+    let modal = document.querySelector('.image-modal');  // 检查页面上是否已有模态框
+    if (!modal) {
+        // 如果没有模态框，则创建一个新的模态框
+        modal = document.createElement('div');
+        modal.className = 'image-modal';
+        const closeButton = document.createElement('button');
+        closeButton.innerText = '关闭';
+        closeButton.onclick = () => {
+            document.body.removeChild(modal);  // 关闭模态框
+        };
+        modal.appendChild(closeButton);
+        document.body.appendChild(modal);
+    }
+
+    // 更新模态框中的图片
+    const imgElement = modal.querySelector('.modal-image');
+    if (imgElement) {
+        imgElement.src = image;  // 如果模态框已经有图片元素，更新其源
+    } else {
+        const newImgElement = document.createElement('img');
+        newImgElement.src = image;
+        newImgElement.className = 'modal-image';
+        modal.appendChild(newImgElement);
+    }
+
+    // 设置当前显示的图片索引
+    currentImageIndex = index;
+}
+
+// 监听键盘方向键，左右切换图片
 function handleKeyDown(event) {
-    if (event.key === 'ArrowUp' && currentPage > 0) {
-        currentPage--;
-        displayContent();
-    } else if (event.key === 'ArrowDown' && (currentPage + 1) * foldersPerPage < getFolders(directoryPath).length) {
-        currentPage++;
-        displayContent();
+    if (event.key === 'ArrowLeft') {
+        currentImageIndex = (currentImageIndex === 0) ? imagesToDisplay.length - 1 : currentImageIndex - 1;
+        openImage(currentImageIndex);
+    } else if (event.key === 'ArrowRight') {
+        currentImageIndex = (currentImageIndex === imagesToDisplay.length - 1) ? 0 : currentImageIndex + 1;
+        openImage(currentImageIndex);
     }
 }
 
-// 启动显示内容
+document.addEventListener('keydown', handleKeyDown);  // 监听键盘事件
+
+// 页面加载时显示内容
 displayContent();
 
-// 为页面添加键盘事件监听
-window.addEventListener('keydown', handleKeyDown);
 
 // CSS 样式：分页按钮固定在页面底部，左侧文件夹列表滚动
 const style = document.createElement('style');
