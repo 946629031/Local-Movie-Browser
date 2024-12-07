@@ -6,6 +6,7 @@ const directoryPath = 'H:\\new';  // 修改为你要搜索的目录
 const outputFile = path.join(__dirname, 'folders.txt');  // 输出文件路径
 let currentPage = 0;  // 当前分页页数
 const foldersPerPage = 10;  // 每页展示的文件夹数
+let totalPages = 0;  // 总页数
 
 // 递归获取指定目录下的所有文件夹
 function getFolders(dir) {
@@ -31,7 +32,7 @@ function saveFoldersToFile(folders) {
     console.log(`文件夹列表已保存至: ${outputFile}`);
 }
 
-// 获取文件夹中的文件（图片和视频）
+// 获取当前文件夹中的文件（图片和视频）
 function getFilesInFolder(folder) {
     let files = { videos: [], images: [] };
     const list = fs.readdirSync(folder);
@@ -57,6 +58,16 @@ function openFolder(folder) {
     });
 }
 
+// 打开视频文件
+function openVideo(videoPath) {
+    const command = process.platform === 'win32' ? `start "" "${videoPath}"` : `open "${videoPath}"`;  // 根据操作系统选择打开命令
+    exec(command, (err) => {
+        if (err) {
+            console.error('打开视频时出错:', err);
+        }
+    });
+}
+
 // 显示内容，包括文件夹、图片、视频路径
 function displayContent() {
     const contentDiv = document.getElementById('content');
@@ -65,11 +76,18 @@ function displayContent() {
     // 将文件夹列表写入文件
     saveFoldersToFile(folders);
 
+    // 计算总页数
+    totalPages = Math.ceil(folders.length / foldersPerPage);
+
     // 计算当前页需要展示的文件夹
     const foldersToDisplay = folders.slice(currentPage * foldersPerPage, (currentPage + 1) * foldersPerPage);
 
     // 清空当前页面内容
     contentDiv.innerHTML = '';
+
+    // 左侧展示文件夹列表
+    const folderListDiv = document.createElement('div');
+    folderListDiv.className = 'folder-list';
 
     foldersToDisplay.forEach(folder => {
         const folderDiv = document.createElement('div');
@@ -104,27 +122,35 @@ function displayContent() {
             folderDiv.appendChild(imgElement);
         });
 
-        // 只显示视频路径，避免占用过多内存
+        // 显示视频路径及“打开”按钮
         if (videos.length > 0) {
             const videoPathList = document.createElement('div');
             videoPathList.className = 'video-paths';
-            videoPathList.innerHTML = `<strong>Videos in ${folderName}:</strong><br>` + 
-                                      videos.map(video => `<p>${video}</p>`).join('');
+            videoPathList.innerHTML = `<strong>Videos in ${folderName}:</strong><br>`;
+            
+            videos.forEach(video => {
+                const videoLink = document.createElement('p');
+                videoLink.innerHTML = `${video} <button class="open-video-btn" onclick="openVideo('${video}')">打开</button>`;
+                videoPathList.appendChild(videoLink);
+            });
+
             folderDiv.appendChild(videoPathList);
         }
 
-        // 将文件夹内容添加到页面
-        contentDiv.appendChild(folderDiv);
+        // 将文件夹内容添加到左侧列表
+        folderListDiv.appendChild(folderDiv);
     });
 
-    // 添加分页按钮并固定在页面底部
+    contentDiv.appendChild(folderListDiv);
+
+    // 添加分页按钮并固定在页面左侧
     const paginationDiv = document.createElement('div');
     paginationDiv.className = 'pagination';
 
     // 上一页按钮
     if (currentPage > 0) {
         const prevButton = document.createElement('button');
-        prevButton.innerText = 'Previous';
+        prevButton.innerText = '上一页';
         prevButton.onclick = () => {
             currentPage--;
             displayContent();  // 重新加载上一页
@@ -132,10 +158,21 @@ function displayContent() {
         paginationDiv.appendChild(prevButton);
     }
 
+    // 页码按钮
+    for (let i = 0; i < totalPages; i++) {
+        const pageButton = document.createElement('button');
+        pageButton.innerText = i + 1;
+        pageButton.onclick = () => {
+            currentPage = i;
+            displayContent();  // 点击页码跳转到指定页面
+        };
+        paginationDiv.appendChild(pageButton);
+    }
+
     // 下一页按钮
     if ((currentPage + 1) * foldersPerPage < folders.length) {
         const nextButton = document.createElement('button');
-        nextButton.innerText = 'Next';
+        nextButton.innerText = '下一页';
         nextButton.onclick = () => {
             currentPage++;
             displayContent();  // 重新加载下一页
@@ -167,48 +204,65 @@ displayContent();
 // 为页面添加键盘事件监听
 window.addEventListener('keydown', handleKeyDown);
 
-// CSS 样式：分页按钮固定在页面底部
+// CSS 样式：分页按钮固定在页面底部，左侧文件夹列表滚动
 const style = document.createElement('style');
 style.innerHTML = `
+    .folder-list {
+        margin-left: 200px;  /* 给左侧分页按钮留出空间 */
+        padding: 20px;
+    }
+
     .pagination {
         position: fixed;
-        bottom: 10px;
-        left: 50%;
-        transform: translateX(-50%);
+        bottom: 20px;
+        left: 0;
+        width: 150px;  /* 控制按钮宽度 */
+        max-height: 80vh;  /* 最大高度 */
+        overflow-y: auto;  /* 支持垂直滚动 */
         display: flex;
-        gap: 10px;
+        flex-direction: column;
+        gap: 5px;
+        padding: 10px;
+        background-color: #f0f0f0;
+        border-right: 1px solid #ddd;
     }
 
     .pagination button {
-        padding: 10px 20px;
-        font-size: 16px;
+        padding: 5px 10px;
+        font-size: 12px;
         cursor: pointer;
+        min-width: 40px;
     }
 
     .folder-title {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-    }
-
-    .folder-title h3 {
-        margin: 0;
     }
 
     .open-btn {
-        font-size: 12px;
-        padding: 5px 10px;
-        margin-left: 10px;
+        font-size: 10px;
+        padding: 5px;
         cursor: pointer;
-        background-color: #f0f0f0;
-        border: 1px solid #ccc;
-        border-radius: 4px;
     }
 
-    button {
-        padding: 5px 10px;
-        margin-left: 10px;
+    .open-video-btn {
+        font-size: 10px;
+        padding: 3px;
         cursor: pointer;
+    }
+
+    .folder {
+        margin-bottom: 20px;
+    }
+
+    .video-paths p {
+        margin: 5px 0;
+    }
+
+    .image {
+        max-width: 100%;
+        height: auto;
+        margin: 5px;
     }
 `;
 document.head.appendChild(style);
