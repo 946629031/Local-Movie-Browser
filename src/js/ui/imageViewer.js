@@ -103,6 +103,7 @@ function updateImageCounter() {
     if (!counter) {
         counter = document.createElement('div');
         counter.className = 'image-counter';
+        counter.style.cssText = 'position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: white; background: rgba(0,0,0,0.7); padding: 5px 15px; border-radius: 15px; font-size: 14px; z-index: 10001;';
         modal.appendChild(counter);
     }
     counter.innerText = `${currentImageIndex + 1} / ${imagesToDisplay.length}`;
