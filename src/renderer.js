@@ -4,6 +4,8 @@ const { exec } = require('child_process');  // 引入 Node.js child_process 模�
 
 const directoryPath = 'H:\\new';  // 修改为你要搜索的目录
 const outputFile = path.join(__dirname, 'folders.txt');  // 输出文件路径
+const favoritesFile = path.join(__dirname, 'favorites.json');  // 收藏数据文件
+const likesFile = path.join(__dirname, 'likes.json');  // 点赞数据文件
 let currentPage = 0;  // 当前分页页数
 const foldersPerPage = 10;  // 每页展示的文件夹数
 let totalPages = 0;  // 总页数
@@ -15,6 +17,141 @@ let paginationButtons = [];  // 存储分页按钮引用
 let searchBar = null;  // 搜索栏容器
 let searchKeyword = '';  // 当前搜索关键词
 let filteredFolders = [];  // 搜索过滤后的文件夹列表
+let favoritesData = {};  // 收藏数据 {folderPath: [collection1, collection2, ...]}
+let likesData = {};  // 点赞数据 {folderPath: count}
+let sortMode = 'likes';  // 排序模式：'default' 或 'likes'，默认按点赞排序
+
+// 加载收藏数据
+function loadFavorites() {
+    try {
+        if (fs.existsSync(favoritesFile)) {
+            const data = fs.readFileSync(favoritesFile, 'utf-8');
+            favoritesData = JSON.parse(data);
+        } else {
+            favoritesData = {};
+        }
+    } catch (error) {
+        console.error('加载收藏数据失败:', error);
+        favoritesData = {};
+    }
+}
+
+// 保存收藏数据
+function saveFavorites() {
+    try {
+        fs.writeFileSync(favoritesFile, JSON.stringify(favoritesData, null, 2), 'utf-8');
+    } catch (error) {
+        console.error('保存收藏数据失败:', error);
+    }
+}
+
+// 加载点赞数据
+function loadLikes() {
+    try {
+        if (fs.existsSync(likesFile)) {
+            const data = fs.readFileSync(likesFile, 'utf-8');
+            likesData = JSON.parse(data);
+        } else {
+            likesData = {};
+        }
+    } catch (error) {
+        console.error('加载点赞数据失败:', error);
+        likesData = {};
+    }
+}
+
+// 保存点赞数据（按点赞数排序）
+function saveLikes() {
+    try {
+        // 将对象转换为数组，按点赞数降序排序
+        const sortedEntries = Object.entries(likesData).sort((a, b) => {
+            return b[1] - a[1];  // 按点赞数降序
+        });
+        
+        // 转换回对象（保持排序）
+        const sortedLikesData = {};
+        sortedEntries.forEach(([key, value]) => {
+            sortedLikesData[key] = value;
+        });
+        
+        fs.writeFileSync(likesFile, JSON.stringify(sortedLikesData, null, 2), 'utf-8');
+    } catch (error) {
+        console.error('保存点赞数据失败:', error);
+    }
+}
+
+// 获取文件夹的点赞数
+function getLikeCount(folderPath) {
+    return likesData[folderPath] || 0;
+}
+
+// 点赞文件夹
+function likeFolder(folderPath, event) {
+    if (event) {
+        event.stopPropagation();  // 阻止事件冒泡
+    }
+    
+    if (!likesData[folderPath]) {
+        likesData[folderPath] = 0;
+    }
+    likesData[folderPath]++;
+    saveLikes();
+    
+    // 只更新点赞按钮，不重新渲染整个页面
+    // 即使是在按点赞排序模式下，也不立即重新排序，等下次刷新页面时再排序
+    updateLikeButton(folderPath);
+}
+
+// 更新点赞按钮
+function updateLikeButton(folderPath) {
+    // 通过data属性找到对应的点赞按钮
+    const likeButton = document.querySelector(`.like-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+    if (likeButton) {
+        const likeCount = getLikeCount(folderPath);
+        likeButton.innerHTML = `👍 ${likeCount}`;
+    }
+}
+
+// 检查文件夹是否已收藏
+function isFavorite(folderPath) {
+    return favoritesData[folderPath] && favoritesData[folderPath].length > 0;
+}
+
+// 获取文件夹的收藏夹列表
+function getFavoriteCollections(folderPath) {
+    return favoritesData[folderPath] || [];
+}
+
+// 收藏文件夹到指定收藏夹
+function addToFavorite(folderPath, collectionName) {
+    if (!favoritesData[folderPath]) {
+        favoritesData[folderPath] = [];
+    }
+    if (!favoritesData[folderPath].includes(collectionName)) {
+        favoritesData[folderPath].push(collectionName);
+        saveFavorites();
+    }
+}
+
+// 从收藏夹中移除
+function removeFromFavorite(folderPath, collectionName) {
+    if (favoritesData[folderPath]) {
+        favoritesData[folderPath] = favoritesData[folderPath].filter(c => c !== collectionName);
+        if (favoritesData[folderPath].length === 0) {
+            delete favoritesData[folderPath];
+        }
+        saveFavorites();
+    }
+}
+
+// 获取所有收藏夹名称
+function getAllCollections() {
+    const collections = new Set();
+    Object.values(favoritesData).forEach(collectionsList => {
+        collectionsList.forEach(c => collections.add(c));
+    });
+    return Array.from(collections).sort();
+}
 
 // 递归获取指定目录下的所有文件夹
 function getFolders(dir) {
@@ -311,13 +448,223 @@ function initSearchBar() {
     document.body.insertBefore(searchBar, document.body.firstChild);
 }
 
+// 处理收藏按钮点击
+function handleFavoriteClick(folderPath, buttonElement) {
+    const isFav = isFavorite(folderPath);
+    
+    if (!isFav) {
+        // 第一次点击，收藏到默认收藏夹
+        addToFavorite(folderPath, '默认收藏夹');
+        // 更新按钮状态
+        buttonElement.innerHTML = '⭐';
+        buttonElement.className = 'favorite-btn favorited';
+        buttonElement.title = '已收藏 - 点击管理收藏夹';
+        // 不刷新整个页面，只更新按钮
+    } else {
+        // 已收藏，打开收藏管理对话框
+        showFavoriteDialog(folderPath);
+    }
+}
+
+// 更新收藏按钮状态
+function updateFavoriteButton(folderPath) {
+    const favoriteButton = document.querySelector(`.favorite-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+    if (favoriteButton) {
+        const isFav = isFavorite(folderPath);
+        favoriteButton.innerHTML = isFav ? '⭐' : '☆';
+        favoriteButton.className = isFav ? 'favorite-btn favorited' : 'favorite-btn';
+        favoriteButton.title = isFav ? '已收藏 - 点击管理收藏夹' : '收藏';
+    }
+}
+
+// 显示收藏对话框
+function showFavoriteDialog(folderPath) {
+    // 移除已存在的对话框
+    const existingDialog = document.querySelector('.favorite-dialog');
+    if (existingDialog) {
+        document.body.removeChild(existingDialog);
+    }
+    
+    const dialog = document.createElement('div');
+    dialog.className = 'favorite-dialog';
+    
+    const dialogContent = document.createElement('div');
+    dialogContent.className = 'favorite-dialog-content';
+    
+    const title = document.createElement('h3');
+    title.innerText = '收藏管理';
+    dialogContent.appendChild(title);
+    
+    const folderName = document.createElement('p');
+    folderName.innerText = path.basename(folderPath);
+    folderName.className = 'favorite-folder-name';
+    dialogContent.appendChild(folderName);
+    
+    // 显示当前收藏的收藏夹
+    const currentCollections = getFavoriteCollections(folderPath);
+    const collectionsList = document.createElement('div');
+    collectionsList.className = 'favorite-collections-list';
+    
+    if (currentCollections.length > 0) {
+        const currentLabel = document.createElement('p');
+        currentLabel.innerText = '已收藏到：';
+        currentLabel.className = 'favorite-label';
+        collectionsList.appendChild(currentLabel);
+        
+        currentCollections.forEach(collection => {
+            const collectionItem = document.createElement('div');
+            collectionItem.className = 'favorite-collection-item';
+            
+            const collectionName = document.createElement('span');
+            collectionName.innerText = collection;
+            collectionItem.appendChild(collectionName);
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.innerText = '移除';
+            removeBtn.className = 'favorite-remove-btn';
+            removeBtn.onclick = () => {
+                removeFromFavorite(folderPath, collection);
+                showFavoriteDialog(folderPath);  // 刷新对话框
+                updateFavoriteButton(folderPath);  // 更新按钮状态
+            };
+            collectionItem.appendChild(removeBtn);
+            
+            collectionsList.appendChild(collectionItem);
+        });
+    }
+    
+    dialogContent.appendChild(collectionsList);
+    
+    // 添加到现有收藏夹
+    const allCollections = getAllCollections();
+    if (allCollections.length > 0) {
+        const addLabel = document.createElement('p');
+        addLabel.innerText = '添加到收藏夹：';
+        addLabel.className = 'favorite-label';
+        dialogContent.appendChild(addLabel);
+        
+        const addCollectionsList = document.createElement('div');
+        addCollectionsList.className = 'favorite-collections-list';
+        
+        allCollections.forEach(collection => {
+            if (!currentCollections.includes(collection)) {
+                const collectionBtn = document.createElement('button');
+                collectionBtn.innerText = collection;
+                collectionBtn.className = 'favorite-collection-btn';
+                collectionBtn.onclick = () => {
+                    addToFavorite(folderPath, collection);
+                    showFavoriteDialog(folderPath);  // 刷新对话框
+                    updateFavoriteButton(folderPath);  // 更新按钮状态
+                };
+                addCollectionsList.appendChild(collectionBtn);
+            }
+        });
+        
+        dialogContent.appendChild(addCollectionsList);
+    }
+    
+    // 创建新收藏夹
+    const newCollectionDiv = document.createElement('div');
+    newCollectionDiv.className = 'favorite-new-collection';
+    
+    const newCollectionInput = document.createElement('input');
+    newCollectionInput.type = 'text';
+    newCollectionInput.placeholder = '输入新收藏夹名称';
+    newCollectionInput.className = 'favorite-new-input';
+    newCollectionDiv.appendChild(newCollectionInput);
+    
+    const createBtn = document.createElement('button');
+    createBtn.innerText = '创建并收藏';
+    createBtn.className = 'favorite-create-btn';
+    createBtn.onclick = () => {
+        const collectionName = newCollectionInput.value.trim();
+        if (collectionName) {
+            addToFavorite(folderPath, collectionName);
+            showFavoriteDialog(folderPath);  // 刷新对话框
+            updateFavoriteButton(folderPath);  // 更新按钮状态
+            newCollectionInput.value = '';
+        }
+    };
+    newCollectionDiv.appendChild(createBtn);
+    
+    dialogContent.appendChild(newCollectionDiv);
+    
+    // 关闭按钮
+    const closeBtn = document.createElement('button');
+    closeBtn.innerText = '关闭';
+    closeBtn.className = 'favorite-close-btn';
+    closeBtn.onclick = () => {
+        document.body.removeChild(dialog);
+    };
+    dialogContent.appendChild(closeBtn);
+    
+    // 点击背景关闭
+    dialog.onclick = (e) => {
+        if (e.target === dialog) {
+            document.body.removeChild(dialog);
+        }
+    };
+    
+    dialog.appendChild(dialogContent);
+    document.body.appendChild(dialog);
+    
+    // 聚焦输入框
+    newCollectionInput.focus();
+}
+
 // 初始化分页按钮（只在第一次调用时创建）
 function initPagination() {
     if (paginationDiv) return;  // 如果已经初始化，直接返回
 
+    // 创建排序切换tab
+    const sortTabDiv = document.createElement('div');
+    sortTabDiv.className = 'sort-tab';
+    
+    const defaultTab = document.createElement('button');
+    defaultTab.id = 'sort-tab-default';
+    defaultTab.innerText = '默认';
+    defaultTab.className = 'sort-tab-btn';
+    defaultTab.onclick = () => {
+        sortMode = 'default';
+        updateSortTab();
+        currentPage = 0;
+        displayContent();
+    };
+    sortTabDiv.appendChild(defaultTab);
+    
+    const likesTab = document.createElement('button');
+    likesTab.id = 'sort-tab-likes';
+    likesTab.innerText = '按点赞';
+    likesTab.className = 'sort-tab-btn active';  // 默认选中按点赞
+    likesTab.onclick = () => {
+        sortMode = 'likes';
+        updateSortTab();
+        currentPage = 0;
+        displayContent();
+    };
+    sortTabDiv.appendChild(likesTab);
+    
+    document.body.appendChild(sortTabDiv);
+
     paginationDiv = document.createElement('div');
     paginationDiv.className = 'pagination';
     document.body.appendChild(paginationDiv);  // 添加到 body，避免被 contentDiv 清空
+}
+
+// 更新排序tab状态
+function updateSortTab() {
+    const defaultTab = document.getElementById('sort-tab-default');
+    const likesTab = document.getElementById('sort-tab-likes');
+    
+    if (defaultTab && likesTab) {
+        if (sortMode === 'default') {
+            defaultTab.classList.add('active');
+            likesTab.classList.remove('active');
+        } else {
+            defaultTab.classList.remove('active');
+            likesTab.classList.add('active');
+        }
+    }
 }
 
 // 更新分页按钮状态（高亮当前页，显示/隐藏上一页/下一页按钮）
@@ -382,10 +729,22 @@ function displayContent() {
         initSearchBar();
         // 初始化分页按钮
         initPagination();
+        // 更新排序tab状态
+        updateSortTab();
     }
 
     // 根据是否有搜索关键词决定使用哪个文件夹列表
-    const foldersToUse = (searchKeyword && searchKeyword.trim() !== '') ? filteredFolders : allFolders;
+    let foldersToUse = (searchKeyword && searchKeyword.trim() !== '') ? filteredFolders : allFolders;
+    
+    // 根据排序模式排序
+    if (sortMode === 'likes') {
+        // 按点赞数降序排序
+        foldersToUse = [...foldersToUse].sort((a, b) => {
+            const likesA = getLikeCount(a);
+            const likesB = getLikeCount(b);
+            return likesB - likesA;  // 降序
+        });
+    }
     
     // 计算总页数
     totalPages = Math.ceil(foldersToUse.length / foldersPerPage);
@@ -421,11 +780,35 @@ function displayContent() {
         openButton.className = 'open-btn';  // 添加一个类来控制按钮样式
         openButton.onclick = () => openFolder(folder);  // 点击按钮时调用打开文件夹函数
         
+        // 创建点赞按钮
+        const likeButton = document.createElement('button');
+        const likeCount = getLikeCount(folder);
+        likeButton.innerHTML = `👍 ${likeCount}`;
+        likeButton.className = 'like-btn';
+        likeButton.setAttribute('data-folder-path', folder);  // 添加数据属性以便更新
+        likeButton.onclick = (e) => {
+            likeFolder(folder, e);
+        };
+        
+        // 创建收藏按钮
+        const favoriteButton = document.createElement('button');
+        const isFav = isFavorite(folder);
+        favoriteButton.innerHTML = isFav ? '⭐' : '☆';
+        favoriteButton.className = isFav ? 'favorite-btn favorited' : 'favorite-btn';
+        favoriteButton.title = isFav ? '已收藏 - 点击管理收藏夹' : '收藏';
+        favoriteButton.setAttribute('data-folder-path', folder);  // 添加数据属性
+        favoriteButton.onclick = (e) => {
+            e.stopPropagation();
+            handleFavoriteClick(folder, favoriteButton);
+        };
+        
         // 把标题和按钮放在同一行内
         const titleDiv = document.createElement('div');
         titleDiv.className = 'folder-title';
         titleDiv.appendChild(folderTitle);
         titleDiv.appendChild(openButton);
+        titleDiv.appendChild(likeButton);
+        titleDiv.appendChild(favoriteButton);
 
         folderDiv.appendChild(titleDiv);  // 文件夹的标题和按钮放在同一个 div 里
 
@@ -478,6 +861,9 @@ function displayContent() {
 
     // 更新分页按钮状态（不重新创建，只更新）
     updatePagination();
+    
+    // 更新排序tab状态
+    updateSortTab();
 
     // 自动滚动到页面顶部
     window.scrollTo(0, 0);
@@ -627,7 +1013,9 @@ function handleKeyDown(event) {
 
 document.addEventListener('keydown', handleKeyDown);  // 监听键盘事件
 
-// 页面加载时显示内容
+// 页面加载时加载数据并显示内容
+loadFavorites();
+loadLikes();
 displayContent();
 
 
@@ -688,19 +1076,60 @@ style.innerHTML = `
     }
 
     .folder-list {
-        margin-left: 200px;  /* 给左侧分页按钮留出空间 */
+        margin-left: 200px;  /* 给左侧分页按钮和排序tab留出空间 */
         padding: 20px;
         max-width: calc(100% - 200px);  /* 防止内容溢出 */
         box-sizing: border-box;
         overflow-x: hidden;  /* 防止横向滚动 */
     }
 
-    .pagination {
+    .sort-tab {
         position: fixed;
         top: 70px;  /* 从搜索栏下方开始 */
         left: 0;
+        width: 150px;
+        display: flex;
+        flex-direction: row;  /* 左右排列 */
+        gap: 0;
+        padding: 0;
+        background-color: #e0e0e0;
+        border-right: 1px solid #ddd;
+        z-index: 101;  /* 在分页按钮之上 */
+    }
+
+    .sort-tab-btn {
+        flex: 1;  /* 平均分配宽度 */
+        padding: 8px 5px;
+        font-size: 12px;
+        cursor: pointer;
+        border: none;
+        border-right: 1px solid #ccc;
+        background-color: #fff;
+        transition: all 0.2s ease;
+        text-align: center;
+    }
+
+    .sort-tab-btn:last-child {
+        border-right: none;
+    }
+
+    .sort-tab-btn:hover {
+        background-color: #f0f0f0;
+    }
+
+    .sort-tab-btn.active {
+        background-color: #4CAF50;
+        color: white;
+        font-weight: bold;
+        border-color: #4CAF50;
+    }
+
+    .pagination {
+        position: fixed;
+        top: 110px;  /* 从排序tab下方开始（tab高度约40px） */
+        left: 0;
         width: 150px;  /* 控制按钮宽度 */
-        max-height: calc(100vh - 90px);  /* 最大高度，留出搜索栏和底部空间 */
+        max-height: calc(100vh - 130px);  /* 最大高度，留出搜索栏、排序tab和底部空间 */
         overflow-y: auto;  /* 支持垂直滚动 */
         display: flex;
         flex-direction: column;
@@ -745,16 +1174,48 @@ style.innerHTML = `
 
     .folder-title h3 {
         margin: 0;
-        margin-right: 10px;
+        margin-right: auto;  /* 让标题占据剩余空间 */
         word-break: break-word;  /* 允许长标题换行 */
-        max-width: calc(100% - 60px);  /* 为按钮留出空间 */
+        flex: 1;  /* 占据剩余空间 */
     }
 
-    .open-btn {
-        font-size: 10px;
-        padding: 5px;
+    .open-btn, .like-btn, .favorite-btn {
+        font-size: 12px;
+        padding: 5px 10px;
         cursor: pointer;
         flex-shrink: 0;  /* 按钮不收缩 */
+        margin-left: 5px;
+        border: 1px solid #ddd;
+        border-radius: 3px;
+        background-color: #fff;
+        transition: all 0.2s ease;
+    }
+
+    .open-btn:hover, .like-btn:hover, .favorite-btn:hover {
+        background-color: #f0f0f0;
+    }
+
+    .like-btn {
+        background-color: #e3f2fd;
+    }
+
+    .like-btn:hover {
+        background-color: #bbdefb;
+    }
+
+    .favorite-btn {
+        font-size: 16px;
+        padding: 5px 8px;
+        background-color: transparent;
+        border: none;
+    }
+
+    .favorite-btn.favorited {
+        color: #ffa000;
+    }
+
+    .favorite-btn:hover {
+        background-color: rgba(255, 160, 0, 0.1);
     }
 
     .open-video-btn {
@@ -890,6 +1351,144 @@ style.innerHTML = `
     /* 如果只有一张图片，隐藏切换按钮 */
     .modal-nav-btn[style*="display: none"] {
         display: none !important;
+    }
+
+    /* 收藏对话框样式 */
+    .favorite-dialog {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 20000;
+    }
+
+    .favorite-dialog-content {
+        background-color: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        max-width: 500px;
+        width: 90%;
+        max-height: 80vh;
+        overflow-y: auto;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .favorite-dialog-content h3 {
+        margin-top: 0;
+        margin-bottom: 15px;
+    }
+
+    .favorite-folder-name {
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 15px;
+        padding: 10px;
+        background-color: #f5f5f5;
+        border-radius: 4px;
+    }
+
+    .favorite-label {
+        font-weight: bold;
+        margin: 15px 0 10px 0;
+        color: #666;
+    }
+
+    .favorite-collections-list {
+        margin-bottom: 15px;
+    }
+
+    .favorite-collection-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px;
+        margin-bottom: 5px;
+        background-color: #f9f9f9;
+        border-radius: 4px;
+    }
+
+    .favorite-collection-item span {
+        flex: 1;
+    }
+
+    .favorite-remove-btn {
+        padding: 5px 10px;
+        background-color: #f44336;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    .favorite-remove-btn:hover {
+        background-color: #d32f2f;
+    }
+
+    .favorite-collection-btn {
+        padding: 8px 15px;
+        margin: 5px;
+        background-color: #4CAF50;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .favorite-collection-btn:hover {
+        background-color: #45a049;
+    }
+
+    .favorite-new-collection {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+        padding-top: 15px;
+        border-top: 1px solid #ddd;
+    }
+
+    .favorite-new-input {
+        flex: 1;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+
+    .favorite-create-btn {
+        padding: 8px 15px;
+        background-color: #2196F3;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .favorite-create-btn:hover {
+        background-color: #1976D2;
+    }
+
+    .favorite-close-btn {
+        margin-top: 15px;
+        padding: 10px 20px;
+        width: 100%;
+        background-color: #757575;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .favorite-close-btn:hover {
+        background-color: #616161;
     }
 `;
 document.head.appendChild(style);
