@@ -193,6 +193,95 @@ function getFilesInFolder(folder) {
     return files;
 }
 
+// 获取文件夹中的快捷方式
+function getShortcutsInFolder(folder) {
+    const shortcuts = [];
+    try {
+        const list = fs.readdirSync(folder);
+        list.forEach(file => {
+            const ext = path.extname(file).toLowerCase();
+            if (ext === '.lnk') {
+                shortcuts.push({
+                    name: path.basename(file, '.lnk'),
+                    path: path.join(folder, file)
+                });
+            }
+        });
+    } catch (error) {
+        console.error('读取快捷方式失败:', error);
+    }
+    return shortcuts;
+}
+
+// 读取Windows快捷方式的目标路径
+function getShortcutTarget(shortcutPath) {
+    return new Promise((resolve, reject) => {
+        // 使用PowerShell读取快捷方式目标
+        const psCommand = `$shell = New-Object -ComObject WScript.Shell; $shortcut = $shell.CreateShortcut("${shortcutPath.replace(/\\/g, '\\\\')}"); $shortcut.TargetPath`;
+        const command = `powershell -Command "${psCommand}"`;
+        
+        exec(command, { encoding: 'utf8' }, (error, stdout, stderr) => {
+            if (error) {
+                console.error('读取快捷方式目标失败:', error);
+                resolve(null);
+                return;
+            }
+            const target = stdout.trim();
+            resolve(target || null);
+        });
+    });
+}
+
+// 截断文本（超过100字符显示...）
+function truncateText(text, maxLength = 100) {
+    if (!text) return '';
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + '...';
+}
+
+// 创建快捷方式工具提示
+function createShortcutTooltip(button, name, target) {
+    let tooltip = null;
+    
+    button.addEventListener('mouseenter', (e) => {
+        // 创建工具提示
+        tooltip = document.createElement('div');
+        tooltip.className = 'shortcut-tooltip';
+        
+        const nameLine = document.createElement('div');
+        nameLine.className = 'tooltip-line';
+        nameLine.innerText = name;
+        tooltip.appendChild(nameLine);
+        
+        const targetLine = document.createElement('div');
+        targetLine.className = 'tooltip-line';
+        targetLine.innerText = target;
+        tooltip.appendChild(targetLine);
+        
+        document.body.appendChild(tooltip);
+        
+        // 定位工具提示
+        const rect = button.getBoundingClientRect();
+        tooltip.style.left = rect.right + 10 + 'px';
+        tooltip.style.top = rect.top + 'px';
+    });
+    
+    button.addEventListener('mouseleave', () => {
+        if (tooltip) {
+            document.body.removeChild(tooltip);
+            tooltip = null;
+        }
+    });
+    
+    button.addEventListener('mousemove', (e) => {
+        if (tooltip) {
+            const rect = button.getBoundingClientRect();
+            tooltip.style.left = rect.right + 10 + 'px';
+            tooltip.style.top = rect.top + 'px';
+        }
+    });
+}
+
 // 递归计算文件夹大小（字节）
 function getFolderSize(folderPath) {
     let totalSize = 0;
@@ -827,6 +916,32 @@ function displayContent() {
         openButton.className = 'open-btn';  // 添加一个类来控制按钮样式
         openButton.onclick = () => openFolder(folder);  // 点击按钮时调用打开文件夹函数
         
+        // 检测并创建快捷方式按钮
+        const shortcuts = getShortcutsInFolder(folder);
+        let shortcutButton = null;
+        if (shortcuts.length > 0) {
+            // 只显示第一个快捷方式（如果有多个）
+            const shortcut = shortcuts[0];
+            const name = truncateText(shortcut.name, 100);
+            shortcutButton = document.createElement('button');
+            shortcutButton.innerHTML = '🔗';
+            shortcutButton.className = 'shortcut-btn';
+            shortcutButton.title = '快捷方式';
+            shortcutButton.setAttribute('data-shortcut-name', name);
+            
+            // 异步读取快捷方式目标
+            getShortcutTarget(shortcut.path).then(target => {
+                const targetPath = target ? truncateText(target, 100) : '无法读取目标路径';
+                shortcutButton.setAttribute('data-shortcut-target', targetPath);
+                createShortcutTooltip(shortcutButton, name, targetPath);
+            }).catch(() => {
+                // 即使读取失败，也显示名称
+                const targetPath = '无法读取目标路径';
+                shortcutButton.setAttribute('data-shortcut-target', targetPath);
+                createShortcutTooltip(shortcutButton, name, targetPath);
+            });
+        }
+        
         // 创建点赞按钮
         const likeButton = document.createElement('button');
         const likeCount = getLikeCount(folder);
@@ -855,6 +970,9 @@ function displayContent() {
         titleDiv.appendChild(folderTitle);
         titleDiv.appendChild(sizeSpan);  // 在打开按钮左边添加大小显示
         titleDiv.appendChild(openButton);
+        if (shortcutButton) {
+            titleDiv.appendChild(shortcutButton);  // 在点赞按钮左边添加快捷方式按钮
+        }
         titleDiv.appendChild(likeButton);
         titleDiv.appendChild(favoriteButton);
 
@@ -1236,7 +1354,7 @@ style.innerHTML = `
         white-space: nowrap;  /* 不换行 */
     }
 
-    .open-btn, .like-btn, .favorite-btn {
+    .open-btn, .like-btn, .favorite-btn, .shortcut-btn {
         font-size: 12px;
         padding: 5px 10px;
         cursor: pointer;
@@ -1248,8 +1366,13 @@ style.innerHTML = `
         transition: all 0.2s ease;
     }
 
-    .open-btn:hover, .like-btn:hover, .favorite-btn:hover {
+    .open-btn:hover, .like-btn:hover, .favorite-btn:hover, .shortcut-btn:hover {
         background-color: #f0f0f0;
+    }
+
+    .shortcut-btn {
+        font-size: 14px;
+        padding: 5px 8px;
     }
 
     .like-btn {
@@ -1546,6 +1669,33 @@ style.innerHTML = `
 
     .favorite-close-btn:hover {
         background-color: #616161;
+    }
+
+    /* 快捷方式工具提示样式 */
+    .shortcut-tooltip {
+        position: fixed;
+        background-color: rgba(0, 0, 0, 0.9);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        z-index: 20000;
+        pointer-events: none;
+        max-width: 300px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .tooltip-line {
+        margin: 2px 0;
+        word-break: break-word;
+        white-space: normal;
+    }
+
+    .tooltip-line:first-child {
+        font-weight: bold;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        padding-bottom: 4px;
+        margin-bottom: 6px;
     }
 `;
 document.head.appendChild(style);
