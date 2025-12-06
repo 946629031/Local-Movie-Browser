@@ -1246,8 +1246,119 @@ function displayContent() {
     // 更新点赞排序子tab状态
     updateLikeSortTab();
 
+    // 初始化滚动到底部按钮
+    initScrollToNextButton();
+    
+    // 初始化回到顶部按钮
+    initScrollToTopButton();
+
     // 自动滚动到页面顶部
     window.scrollTo(0, 0);
+}
+
+// 全局滚动处理函数
+let scrollToNextButton = null;
+let scrollToTopButton = null;
+let scrollHandler = null;
+
+// 初始化滚动到底部按钮
+function initScrollToNextButton() {
+    // 移除已存在的按钮
+    if (scrollToNextButton && scrollToNextButton.parentNode) {
+        scrollToNextButton.parentNode.removeChild(scrollToNextButton);
+    }
+    
+    // 移除旧的滚动监听器
+    if (scrollHandler) {
+        window.removeEventListener('scroll', scrollHandler);
+        scrollHandler = null;
+    }
+    
+    // 如果已经是最后一页，不显示按钮
+    if (currentPage >= totalPages - 1 || totalPages === 0) {
+        return;
+    }
+    
+    // 创建滚动到底部按钮
+    scrollToNextButton = document.createElement('button');
+    scrollToNextButton.className = 'scroll-to-next-btn';
+    scrollToNextButton.innerHTML = '点击去下一页';
+    scrollToNextButton.onclick = () => {
+        if (currentPage < totalPages - 1) {
+            currentPage++;
+            displayContent();
+        }
+    };
+    
+    document.body.appendChild(scrollToNextButton);
+    
+    // 创建滚动处理函数
+    let scrollTimeout;
+    scrollHandler = function() {
+        clearTimeout(scrollTimeout);
+        scrollTimeout = setTimeout(() => {
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            const windowHeight = window.innerHeight;
+            const documentHeight = document.documentElement.scrollHeight;
+            
+            // 处理滚动到底部按钮
+            if (scrollToNextButton) {
+                // 判断是否接近底部（距离底部150px以内）
+                const isNearBottom = scrollTop + windowHeight >= documentHeight - 150;
+                
+                if (isNearBottom && currentPage < totalPages - 1) {
+                    scrollToNextButton.style.opacity = '1';
+                    scrollToNextButton.style.pointerEvents = 'auto';
+                } else {
+                    scrollToNextButton.style.opacity = '0';
+                    scrollToNextButton.style.pointerEvents = 'none';
+                }
+            }
+            
+            // 处理回到顶部按钮（滚动超过300px时显示）
+            if (scrollToTopButton) {
+                if (scrollTop > 300) {
+                    scrollToTopButton.style.opacity = '1';
+                    scrollToTopButton.style.pointerEvents = 'auto';
+                } else {
+                    scrollToTopButton.style.opacity = '0';
+                    scrollToTopButton.style.pointerEvents = 'none';
+                }
+            }
+        }, 100);
+    };
+    
+    // 添加滚动监听器
+    window.addEventListener('scroll', scrollHandler);
+    
+    // 初始检查
+    scrollHandler();
+}
+
+// 初始化回到顶部按钮
+function initScrollToTopButton() {
+    // 移除已存在的按钮
+    if (scrollToTopButton && scrollToTopButton.parentNode) {
+        scrollToTopButton.parentNode.removeChild(scrollToTopButton);
+    }
+    
+    // 创建回到顶部按钮
+    scrollToTopButton = document.createElement('button');
+    scrollToTopButton.className = 'scroll-to-top-btn';
+    scrollToTopButton.innerHTML = '↑';
+    scrollToTopButton.title = '回到顶部';
+    scrollToTopButton.onclick = () => {
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+    };
+    
+    document.body.appendChild(scrollToTopButton);
+    
+    // 初始状态：隐藏按钮
+    scrollToTopButton.style.opacity = '0';
+    scrollToTopButton.style.pointerEvents = 'none';
 }
 
 // 打开放大的图片
@@ -2281,6 +2392,74 @@ style.innerHTML = `
         border-bottom: 1px solid rgba(255, 255, 255, 0.3);
         padding-bottom: 4px;
         margin-bottom: 6px;
+    }
+
+    /* 滚动到底部按钮样式 */
+    .scroll-to-next-btn {
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 450px;
+        min-width: 450px;
+        height: 50px;
+        border: none;
+        background: transparent;
+        color: rgba(0, 0, 0, 0.3);
+        font-size: 14px;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.3s ease;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: none;
+        border-radius: 80px 80px 0 0;
+    }
+
+    .scroll-to-next-btn:hover {
+        color: rgba(0, 0, 0, 0.5);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .scroll-to-next-btn:active {
+        transform: translateX(-50%) translateY(2px);
+    }
+
+    /* 回到顶部按钮样式 */
+    .scroll-to-top-btn {
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        width: 50px;
+        height: 50px;
+        border: none;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.05);
+        color: rgba(0, 0, 0, 0.4);
+        font-size: 20px;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.3s ease;
+        z-index: 9998;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .scroll-to-top-btn:hover {
+        background: rgba(0, 0, 0, 0.1);
+        color: rgba(0, 0, 0, 0.6);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        transform: translateY(-3px);
+    }
+
+    .scroll-to-top-btn:active {
+        transform: translateY(-1px);
     }
 `;
 document.head.appendChild(style);
