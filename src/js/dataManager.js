@@ -67,6 +67,16 @@ const favoritesManager = {
         return Array.from(collections).sort();
     },
     
+    getCollectionCount(collectionName) {
+        let count = 0;
+        Object.values(favoritesData).forEach(collectionsList => {
+            if (collectionsList.includes(collectionName)) {
+                count++;
+            }
+        });
+        return count;
+    },
+    
     getData() {
         return favoritesData;
     }

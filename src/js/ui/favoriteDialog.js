@@ -75,38 +75,49 @@ function showFavoriteDialog(folderPath, onUpdate) {
     const currentCollections = dataManager.favorites.getCollections(folderPath);
     const fixedCollectionNames = config.fixedCollections.map(c => c.name);
     const otherCollections = currentCollections.filter(c => !fixedCollectionNames.includes(c));
-    const collectionsList = document.createElement('div');
-    collectionsList.className = 'favorite-collections-list';
     
     if (otherCollections.length > 0) {
         const currentLabel = document.createElement('p');
         currentLabel.innerText = '已收藏到：';
         currentLabel.className = 'favorite-label';
-        collectionsList.appendChild(currentLabel);
+        dialogContent.appendChild(currentLabel);
+        
+        const currentCollectionsList = document.createElement('div');
+        currentCollectionsList.className = 'favorite-collections-list favorite-collections-list-small';
         
         otherCollections.forEach(collection => {
-            const collectionItem = document.createElement('div');
-            collectionItem.className = 'favorite-collection-item';
+            const collectionBtn = document.createElement('button');
+            collectionBtn.className = 'favorite-collection-btn favorite-collection-btn-active favorite-collection-btn-small';
             
-            const collectionName = document.createElement('span');
-            collectionName.innerText = collection;
-            collectionItem.appendChild(collectionName);
+            const btnText = document.createElement('span');
+            btnText.innerText = collection;
+            collectionBtn.appendChild(btnText);
             
-            const removeBtn = document.createElement('button');
-            removeBtn.innerText = '移除';
-            removeBtn.className = 'favorite-remove-btn';
-            removeBtn.onclick = () => {
+            const count = dataManager.favorites.getCollectionCount(collection);
+            if (count > 0) {
+                const countSpan = document.createElement('span');
+                countSpan.className = 'favorite-collection-count';
+                countSpan.innerText = `(${count})`;
+                collectionBtn.appendChild(countSpan);
+            }
+            
+            // 右上角小红叉
+            const removeIcon = document.createElement('span');
+            removeIcon.className = 'favorite-remove-icon';
+            removeIcon.innerHTML = '×';
+            removeIcon.onclick = (e) => {
+                e.stopPropagation();
                 dataManager.favorites.remove(folderPath, collection);
                 showFavoriteDialog(folderPath, onUpdate);
                 if (onUpdate) onUpdate();
             };
-            collectionItem.appendChild(removeBtn);
+            collectionBtn.appendChild(removeIcon);
             
-            collectionsList.appendChild(collectionItem);
+            currentCollectionsList.appendChild(collectionBtn);
         });
+        
+        dialogContent.appendChild(currentCollectionsList);
     }
-    
-    dialogContent.appendChild(collectionsList);
     
     // 添加到现有收藏夹
     const allCollections = dataManager.favorites.getAllCollections();
@@ -118,20 +129,68 @@ function showFavoriteDialog(folderPath, onUpdate) {
         dialogContent.appendChild(addLabel);
         
         const addCollectionsList = document.createElement('div');
-        addCollectionsList.className = 'favorite-collections-list';
+        addCollectionsList.className = 'favorite-collections-list favorite-collections-list-small';
         
-        otherAllCollections.forEach(collection => {
-            if (!otherCollections.includes(collection)) {
-                const collectionBtn = document.createElement('button');
-                collectionBtn.innerText = collection;
-                collectionBtn.className = 'favorite-collection-btn';
-                collectionBtn.onclick = () => {
-                    dataManager.favorites.add(folderPath, collection);
-                    showFavoriteDialog(folderPath, onUpdate);
-                    if (onUpdate) onUpdate();
-                };
-                addCollectionsList.appendChild(collectionBtn);
+        // 按收藏数量排序
+        const collectionsWithCount = otherAllCollections
+            .filter(c => !otherCollections.includes(c))
+            .map(collection => ({
+                name: collection,
+                count: dataManager.favorites.getCollectionCount(collection)
+            }))
+            .sort((a, b) => b.count - a.count);
+        
+        // 计算最大和最小数量，用于颜色渐变
+        const counts = collectionsWithCount.map(c => c.count);
+        const maxCount = Math.max(...counts, 1); // 至少为1，避免除零
+        const minCount = Math.min(...counts);
+        
+        // 颜色渐变函数：从红色（数量多）到蓝色（数量少）
+        function getHeatmapColor(count, max, min) {
+            if (max === min) {
+                // 如果所有数量相同，使用中间色（紫色）
+                return 'rgb(128, 0, 128)';
             }
+            
+            // 归一化到 0-1 范围
+            const ratio = (count - min) / (max - min);
+            
+            // 从红色(255,0,0)渐变到蓝色(0,0,255)
+            // ratio=1时是红色（数量最多），ratio=0时是蓝色（数量最少）
+            const red = Math.round(255 * ratio);
+            const green = 0;
+            const blue = Math.round(255 * (1 - ratio));
+            
+            return `rgb(${red}, ${green}, ${blue})`;
+        }
+        
+        collectionsWithCount.forEach(({ name: collection, count }) => {
+            const collectionBtn = document.createElement('button');
+            collectionBtn.className = 'favorite-collection-btn favorite-collection-btn-small';
+            
+            // 设置热力图背景色
+            const heatmapColor = getHeatmapColor(count, maxCount, minCount);
+            collectionBtn.style.backgroundColor = heatmapColor;
+            collectionBtn.style.color = 'white';
+            
+            collectionBtn.onclick = () => {
+                dataManager.favorites.add(folderPath, collection);
+                showFavoriteDialog(folderPath, onUpdate);
+                if (onUpdate) onUpdate();
+            };
+            
+            const btnText = document.createElement('span');
+            btnText.innerText = collection;
+            collectionBtn.appendChild(btnText);
+            
+            if (count > 0) {
+                const countSpan = document.createElement('span');
+                countSpan.className = 'favorite-collection-count';
+                countSpan.innerText = `(${count})`;
+                collectionBtn.appendChild(countSpan);
+            }
+            
+            addCollectionsList.appendChild(collectionBtn);
         });
         
         dialogContent.appendChild(addCollectionsList);
