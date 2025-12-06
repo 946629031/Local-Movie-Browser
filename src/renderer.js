@@ -281,6 +281,12 @@ function displayContent() {
         appState.allFolders = fileSystem.getFolders(config.directoryPath);
         fileSystem.saveFoldersToFile(appState.allFolders);
         uiComponents.initSearchBar((keyword) => {
+            // 搜索时切换到默认分类
+            if (keyword && keyword.trim() !== '') {
+                uiComponents.sortMode = 'default';
+                uiComponents.selectedCollection = null;
+                uiComponents.updateSortTab();
+            }
             appState.currentPage = 0;
             displayContent();
         });
@@ -299,8 +305,21 @@ function displayContent() {
         ? uiComponents.searchFolders(appState.allFolders, uiComponents.searchKeyword)
         : appState.allFolders;
     
+    // 如果是收藏夹模式，过滤出属于该收藏夹的文件夹
+    if (uiComponents.sortMode === 'favorites' && uiComponents.selectedCollection) {
+        foldersToUse = foldersToUse.filter(folder => {
+            const collections = dataManager.favorites.getCollections(folder);
+            return collections.includes(uiComponents.selectedCollection);
+        });
+    }
+    
     // 排序
-    if (uiComponents.sortMode === 'likes') {
+    if (uiComponents.sortMode === 'favorites' && uiComponents.selectedCollection) {
+        // 收藏夹模式：按点赞数从多到少排序
+        foldersToUse = [...foldersToUse].sort((a, b) => {
+            return dataManager.likes.getCount(b) - dataManager.likes.getCount(a);
+        });
+    } else if (uiComponents.sortMode === 'likes') {
         if (uiComponents.likeSortMode === 'likes') {
             foldersToUse = [...foldersToUse].sort((a, b) => {
                 return dataManager.likes.getCount(b) - dataManager.likes.getCount(a);
@@ -338,6 +357,9 @@ function displayContent() {
 
     uiComponents.updatePagination(appState.currentPage, appState.totalPages, (page) => {
         appState.currentPage = page;
+        displayContent();
+    }, (collection) => {
+        appState.currentPage = 0;
         displayContent();
     });
     

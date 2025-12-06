@@ -89,6 +89,46 @@ function initStyles() {
         display: inline-flex;
         align-items: center;
     }
+    
+    /* 分页器收藏夹数量显示 */
+    .pagination-collection-count {
+        font-size: 0.9em;
+        opacity: 0.7;
+        margin-left: 2px;
+    }
+    
+    /* 分页器向上延申到顶 */
+    .sort-tab {
+        top: 0 !important;  /* 从顶部开始 */
+        z-index: 1001 !important;
+    }
+    
+    .like-sort-sub-tab {
+        top: 40px !important;  /* 从排序tab下方开始 */
+        z-index: 1000 !important;
+    }
+    
+    .pagination {
+        top: 80px !important;  /* 从子排序tab下方开始 */
+        max-height: calc(100vh - 80px) !important;  /* 调整最大高度 */
+        z-index: 999 !important;
+    }
+    
+    /* 搜索栏左边留出空间给分页器 */
+    .search-bar {
+        left: 75px !important;  /* 留出分页器宽度 */
+        z-index: 1002 !important;
+    }
+    
+    /* body不需要为搜索栏留出顶部空间，因为搜索栏在右边 */
+    body {
+        padding-top: 0 !important;
+    }
+    
+    /* 内容区域需要为搜索栏留出顶部空间 */
+    .folder-list {
+        margin-top: 70px !important;  /* 为搜索栏留出空间 */
+    }
     `;
     
     style.innerHTML = baseStyles + additionalStyles;

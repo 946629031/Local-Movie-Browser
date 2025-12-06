@@ -16,6 +16,7 @@ class UIComponents {
         this.likeSortMode = 'likes';
         this.searchKeyword = '';
         this.filteredFolders = [];
+        this.selectedCollection = null; // 当前选中的收藏夹
     }
 
     // 初始化搜索栏
@@ -63,12 +64,26 @@ class UIComponents {
         const sortTabDiv = document.createElement('div');
         sortTabDiv.className = 'sort-tab';
         
+        // 收藏夹tab（最上面）
+        const favoritesTab = document.createElement('button');
+        favoritesTab.id = 'sort-tab-favorites';
+        favoritesTab.innerText = '收藏夹';
+        favoritesTab.className = 'sort-tab-btn';
+        favoritesTab.onclick = () => {
+            this.sortMode = 'favorites';
+            this.selectedCollection = null;
+            this.updateSortTab();
+            if (onSortChange) onSortChange();
+        };
+        sortTabDiv.appendChild(favoritesTab);
+        
         const defaultTab = document.createElement('button');
         defaultTab.id = 'sort-tab-default';
         defaultTab.innerText = '默认';
         defaultTab.className = 'sort-tab-btn';
         defaultTab.onclick = () => {
             this.sortMode = 'default';
+            this.selectedCollection = null;
             this.updateSortTab();
             if (onSortChange) onSortChange();
         };
@@ -80,6 +95,7 @@ class UIComponents {
         likesTab.className = 'sort-tab-btn active';
         likesTab.onclick = () => {
             this.sortMode = 'likes';
+            this.selectedCollection = null;
             this.updateSortTab();
             if (onSortChange) onSortChange();
         };
@@ -123,19 +139,28 @@ class UIComponents {
 
     // 更新排序tab状态
     updateSortTab() {
+        const favoritesTab = document.getElementById('sort-tab-favorites');
         const defaultTab = document.getElementById('sort-tab-default');
         const likesTab = document.getElementById('sort-tab-likes');
         const likeSortSubTab = document.getElementById('like-sort-sub-tab');
         
-        if (defaultTab && likesTab) {
-            if (this.sortMode === 'default') {
+        if (favoritesTab && defaultTab && likesTab) {
+            // 重置所有tab
+            favoritesTab.classList.remove('active');
+            defaultTab.classList.remove('active');
+            likesTab.classList.remove('active');
+            
+            if (this.sortMode === 'favorites') {
+                favoritesTab.classList.add('active');
+                if (likeSortSubTab) {
+                    likeSortSubTab.style.display = 'none';
+                }
+            } else if (this.sortMode === 'default') {
                 defaultTab.classList.add('active');
-                likesTab.classList.remove('active');
                 if (likeSortSubTab) {
                     likeSortSubTab.style.display = 'none';
                 }
             } else {
-                defaultTab.classList.remove('active');
                 likesTab.classList.add('active');
                 if (likeSortSubTab) {
                     likeSortSubTab.style.display = 'flex';
@@ -161,11 +186,62 @@ class UIComponents {
     }
 
     // 更新分页按钮
-    updatePagination(currentPage, totalPages, onPageChange) {
+    updatePagination(currentPage, totalPages, onPageChange, onCollectionChange) {
         if (!this.paginationDiv) return;
 
         this.paginationDiv.innerHTML = '';
 
+        // 如果是收藏夹模式，显示收藏夹列表
+        if (this.sortMode === 'favorites') {
+            const dataManager = require('../dataManager');
+            const allCollections = dataManager.favorites.getAllCollections();
+            
+            if (allCollections.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.innerText = '暂无收藏夹';
+                emptyMsg.style.padding = '10px';
+                emptyMsg.style.textAlign = 'center';
+                emptyMsg.style.color = '#999';
+                this.paginationDiv.appendChild(emptyMsg);
+                return;
+            }
+            
+            // 按收藏数量从多到少排序
+            const collectionsWithCount = allCollections.map(collection => ({
+                name: collection,
+                count: dataManager.favorites.getCollectionCount(collection)
+            })).sort((a, b) => b.count - a.count);
+            
+            collectionsWithCount.forEach(({ name: collection, count }) => {
+                const collectionBtn = document.createElement('button');
+                collectionBtn.className = 'pagination-btn';
+                
+                // 创建按钮内容
+                const btnText = document.createElement('span');
+                btnText.innerText = collection;
+                collectionBtn.appendChild(btnText);
+                
+                // 添加收藏数量
+                const countSpan = document.createElement('span');
+                countSpan.className = 'pagination-collection-count';
+                countSpan.innerText = ` (${count})`;
+                collectionBtn.appendChild(countSpan);
+                
+                if (this.selectedCollection === collection) {
+                    collectionBtn.classList.add('active');
+                }
+                collectionBtn.onclick = () => {
+                    if (onCollectionChange) {
+                        this.selectedCollection = collection;
+                        onCollectionChange(collection);
+                    }
+                };
+                this.paginationDiv.appendChild(collectionBtn);
+            });
+            return;
+        }
+
+        // 普通分页模式
         const prevButton = document.createElement('button');
         prevButton.innerText = '上一页';
         prevButton.className = 'pagination-btn';
