@@ -587,7 +587,7 @@ function handleFavoriteClick(folderPath, buttonElement) {
         // 更新按钮状态
         buttonElement.innerHTML = '⭐';
         buttonElement.className = 'favorite-btn favorited';
-        buttonElement.title = '已收藏 - 点击管理收藏夹';
+        buttonElement.title = '已收藏';
         // 不刷新整个页面，只更新按钮
     } else {
         // 已收藏，打开收藏管理对话框
@@ -602,7 +602,7 @@ function updateFavoriteButton(folderPath) {
         const isFav = isFavorite(folderPath);
         favoriteButton.innerHTML = isFav ? '⭐' : '☆';
         favoriteButton.className = isFav ? 'favorite-btn favorited' : 'favorite-btn';
-        favoriteButton.title = isFav ? '已收藏 - 点击管理收藏夹' : '收藏';
+        favoriteButton.title = isFav ? '已收藏' : '收藏';
     }
 }
 
@@ -629,18 +629,74 @@ function showFavoriteDialog(folderPath) {
     folderName.className = 'favorite-folder-name';
     dialogContent.appendChild(folderName);
     
-    // 显示当前收藏的收藏夹
+    // 添加固定收藏夹（无码、AI去码、有码）
+    const fixedCollectionsDiv = document.createElement('div');
+    fixedCollectionsDiv.className = 'fixed-collections';
+    
+    const fixedLabel = document.createElement('p');
+    fixedLabel.innerText = '快速收藏：';
+    fixedLabel.className = 'favorite-label';
+    fixedCollectionsDiv.appendChild(fixedLabel);
+    
+    const fixedCollectionsList = document.createElement('div');
+    fixedCollectionsList.className = 'fixed-collections-list';
+    
+    const fixedCollections = [
+        { name: '无码', icon: '○', class: 'category-uncensored' },
+        { name: 'AI去码', icon: '◐', class: 'category-ai-decensored' },
+        { name: '有码', icon: '●', class: 'category-censored' }
+    ];
+    
+    fixedCollections.forEach(fixed => {
+        const fixedBtn = document.createElement('button');
+        fixedBtn.className = 'fixed-collection-btn';
+        const isInCollection = getFavoriteCollections(folderPath).includes(fixed.name);
+        if (isInCollection) {
+            fixedBtn.classList.add('active');
+        }
+        
+        const iconSpan = document.createElement('span');
+        iconSpan.className = `fixed-collection-icon ${fixed.class}`;
+        iconSpan.innerText = fixed.icon;
+        fixedBtn.appendChild(iconSpan);
+        
+        const nameSpan = document.createElement('span');
+        nameSpan.innerText = fixed.name;
+        fixedBtn.appendChild(nameSpan);
+        
+        fixedBtn.onclick = () => {
+            const currentCollections = getFavoriteCollections(folderPath);
+            const isCurrentlyInCollection = currentCollections.includes(fixed.name);
+            if (isCurrentlyInCollection) {
+                removeFromFavorite(folderPath, fixed.name);
+            } else {
+                addToFavorite(folderPath, fixed.name);
+            }
+            showFavoriteDialog(folderPath);  // 刷新对话框
+            updateFavoriteButton(folderPath);  // 更新按钮状态
+            displayContent();  // 刷新主界面以更新分类图标
+        };
+        
+        fixedCollectionsList.appendChild(fixedBtn);
+    });
+    
+    fixedCollectionsDiv.appendChild(fixedCollectionsList);
+    dialogContent.appendChild(fixedCollectionsDiv);
+    
+    // 显示当前收藏的收藏夹（排除固定收藏夹）
     const currentCollections = getFavoriteCollections(folderPath);
+    const fixedCollectionNames = ['无码', 'AI去码', '有码'];
+    const otherCollections = currentCollections.filter(c => !fixedCollectionNames.includes(c));
     const collectionsList = document.createElement('div');
     collectionsList.className = 'favorite-collections-list';
     
-    if (currentCollections.length > 0) {
+    if (otherCollections.length > 0) {
         const currentLabel = document.createElement('p');
         currentLabel.innerText = '已收藏到：';
         currentLabel.className = 'favorite-label';
         collectionsList.appendChild(currentLabel);
         
-        currentCollections.forEach(collection => {
+        otherCollections.forEach(collection => {
             const collectionItem = document.createElement('div');
             collectionItem.className = 'favorite-collection-item';
             
@@ -664,9 +720,10 @@ function showFavoriteDialog(folderPath) {
     
     dialogContent.appendChild(collectionsList);
     
-    // 添加到现有收藏夹
+    // 添加到现有收藏夹（排除固定收藏夹）
     const allCollections = getAllCollections();
-    if (allCollections.length > 0) {
+    const otherAllCollections = allCollections.filter(c => !fixedCollectionNames.includes(c));
+    if (otherAllCollections.length > 0) {
         const addLabel = document.createElement('p');
         addLabel.innerText = '添加到收藏夹：';
         addLabel.className = 'favorite-label';
@@ -675,8 +732,8 @@ function showFavoriteDialog(folderPath) {
         const addCollectionsList = document.createElement('div');
         addCollectionsList.className = 'favorite-collections-list';
         
-        allCollections.forEach(collection => {
-            if (!currentCollections.includes(collection)) {
+        otherAllCollections.forEach(collection => {
+            if (!otherCollections.includes(collection)) {
                 const collectionBtn = document.createElement('button');
                 collectionBtn.innerText = collection;
                 collectionBtn.className = 'favorite-collection-btn';
@@ -957,24 +1014,62 @@ function displayContent() {
         const isFav = isFavorite(folder);
         favoriteButton.innerHTML = isFav ? '⭐' : '☆';
         favoriteButton.className = isFav ? 'favorite-btn favorited' : 'favorite-btn';
-        favoriteButton.title = isFav ? '已收藏 - 点击管理收藏夹' : '收藏';
+        favoriteButton.title = isFav ? '已收藏' : '收藏';
         favoriteButton.setAttribute('data-folder-path', folder);  // 添加数据属性
         favoriteButton.onclick = (e) => {
             e.stopPropagation();
             handleFavoriteClick(folder, favoriteButton);
         };
         
+        // 获取分类图标（根据收藏夹判断）
+        const collections = getFavoriteCollections(folder);
+        let categoryIcon = null;
+        if (collections.includes('无码')) {
+            categoryIcon = document.createElement('span');
+            categoryIcon.className = 'category-icon category-uncensored';
+            categoryIcon.innerHTML = '○';
+            categoryIcon.title = '无码';
+            categoryIcon.style.cursor = 'pointer';
+            categoryIcon.onclick = (e) => {
+                e.stopPropagation();
+                showFavoriteDialog(folder);
+            };
+        } else if (collections.includes('AI去码')) {
+            categoryIcon = document.createElement('span');
+            categoryIcon.className = 'category-icon category-ai-decensored';
+            categoryIcon.innerHTML = '◐';
+            categoryIcon.title = 'AI去码';
+            categoryIcon.style.cursor = 'pointer';
+            categoryIcon.onclick = (e) => {
+                e.stopPropagation();
+                showFavoriteDialog(folder);
+            };
+        } else if (collections.includes('有码')) {
+            categoryIcon = document.createElement('span');
+            categoryIcon.className = 'category-icon category-censored';
+            categoryIcon.innerHTML = '●';
+            categoryIcon.title = '有码';
+            categoryIcon.style.cursor = 'pointer';
+            categoryIcon.onclick = (e) => {
+                e.stopPropagation();
+                showFavoriteDialog(folder);
+            };
+        }
+        
         // 把标题和按钮放在同一行内
         const titleDiv = document.createElement('div');
         titleDiv.className = 'folder-title';
         titleDiv.appendChild(folderTitle);
+        if (shortcutButton) {
+            titleDiv.appendChild(shortcutButton);  // 在大小显示前面添加快捷方式按钮
+        }
         titleDiv.appendChild(sizeSpan);  // 在打开按钮左边添加大小显示
         titleDiv.appendChild(openButton);
-        if (shortcutButton) {
-            titleDiv.appendChild(shortcutButton);  // 在点赞按钮左边添加快捷方式按钮
-        }
         titleDiv.appendChild(likeButton);
         titleDiv.appendChild(favoriteButton);
+        if (categoryIcon) {
+            titleDiv.appendChild(categoryIcon);  // 在收藏按钮右边添加分类图标
+        }
 
         folderDiv.appendChild(titleDiv);  // 文件夹的标题和按钮放在同一个 div 里
 
@@ -1671,6 +1766,83 @@ style.innerHTML = `
         background-color: #616161;
     }
 
+    /* 固定收藏夹样式 */
+    .fixed-collections {
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #ddd;
+    }
+
+    .fixed-collections-list {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .fixed-collection-btn {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 8px 15px;
+        background-color: #f5f5f5;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        transition: all 0.2s ease;
+    }
+
+    .fixed-collection-btn:hover {
+        background-color: #e0e0e0;
+    }
+
+    .fixed-collection-btn.active {
+        background-color: #4CAF50;
+        color: white;
+        border-color: #4CAF50;
+    }
+
+    .fixed-collection-icon {
+        font-size: 16px;
+        line-height: 1;
+    }
+
+    .category-icon {
+        font-size: 16px;
+        line-height: 1;
+        margin-left: 5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        vertical-align: middle;
+        transition: opacity 0.2s ease;
+        position: relative;
+    }
+
+    .category-icon:hover {
+        opacity: 0.7;
+    }
+
+    .category-icon.category-uncensored {
+        color: #333;
+        font-size: 16px;
+        font-weight: normal;
+    }
+
+    .category-icon.category-ai-decensored {
+        color: #666;
+        font-size: 16px;
+        font-weight: normal;
+    }
+
+    .category-icon.category-censored {
+        color: #000;
+        font-size: 16px;
+        font-weight: normal;
+    }
+
     /* 快捷方式工具提示样式 */
     .shortcut-tooltip {
         position: fixed;
@@ -1681,14 +1853,15 @@ style.innerHTML = `
         font-size: 12px;
         z-index: 20000;
         pointer-events: none;
-        max-width: 300px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.3);
     }
 
     .tooltip-line {
         margin: 2px 0;
-        word-break: break-word;
-        white-space: normal;
+        white-space: nowrap;  /* 不折行 */
+        overflow: hidden;
+        text-overflow: ellipsis;  /* 超出部分显示省略号 */
+        max-width: 500px;  /* 设置最大宽度 */
     }
 
     .tooltip-line:first-child {
