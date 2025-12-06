@@ -9,6 +9,9 @@ const foldersPerPage = 10;  // 每页展示的文件夹数
 let totalPages = 0;  // 总页数
 let imagesToDisplay = [];  // 当前文件夹内的所有图片
 let currentImageIndex = 0;  // 当前展示的图片索引
+let paginationDiv = null;  // 分页按钮容器
+let allFolders = [];  // 存储所有文件夹列表
+let paginationButtons = [];  // 存储分页按钮引用
 
 // 递归获取指定目录下的所有文件夹
 function getFolders(dir) {
@@ -70,21 +73,83 @@ function openVideo(videoPath) {
     });
 }
 
+// 初始化分页按钮（只在第一次调用时创建）
+function initPagination() {
+    if (paginationDiv) return;  // 如果已经初始化，直接返回
+
+    paginationDiv = document.createElement('div');
+    paginationDiv.className = 'pagination';
+    document.body.appendChild(paginationDiv);  // 添加到 body，避免被 contentDiv 清空
+}
+
+// 更新分页按钮状态（高亮当前页，显示/隐藏上一页/下一页按钮）
+function updatePagination() {
+    if (!paginationDiv) return;
+
+    // 清空现有按钮
+    paginationDiv.innerHTML = '';
+
+    // 上一页按钮
+    const prevButton = document.createElement('button');
+    prevButton.innerText = '上一页';
+    prevButton.className = 'pagination-btn';
+    prevButton.disabled = currentPage === 0;
+    prevButton.onclick = () => {
+        if (currentPage > 0) {
+            currentPage--;
+            displayContent();
+        }
+    };
+    paginationDiv.appendChild(prevButton);
+
+    // 页码按钮
+    for (let i = 0; i < totalPages; i++) {
+        const pageButton = document.createElement('button');
+        pageButton.innerText = i + 1;
+        pageButton.className = 'pagination-btn';
+        if (i === currentPage) {
+            pageButton.classList.add('active');  // 添加高亮样式
+        }
+        pageButton.onclick = () => {
+            currentPage = i;
+            displayContent();
+        };
+        paginationDiv.appendChild(pageButton);
+    }
+
+    // 下一页按钮
+    const nextButton = document.createElement('button');
+    nextButton.innerText = '下一页';
+    nextButton.className = 'pagination-btn';
+    nextButton.disabled = (currentPage + 1) >= totalPages;
+    nextButton.onclick = () => {
+        if ((currentPage + 1) < totalPages) {
+            currentPage++;
+            displayContent();
+        }
+    };
+    paginationDiv.appendChild(nextButton);
+}
+
 // 显示内容，包括文件夹、图片、视频路径
 function displayContent() {
     const contentDiv = document.getElementById('content');
-    const folders = getFolders(directoryPath);
-
-    // 将文件夹列表写入文件
-    saveFoldersToFile(folders);
-
-    // 计算总页数
-    totalPages = Math.ceil(folders.length / foldersPerPage);
+    
+    // 只在第一次或需要重新获取文件夹列表时获取
+    if (allFolders.length === 0) {
+        allFolders = getFolders(directoryPath);
+        // 将文件夹列表写入文件
+        saveFoldersToFile(allFolders);
+        // 计算总页数
+        totalPages = Math.ceil(allFolders.length / foldersPerPage);
+        // 初始化分页按钮
+        initPagination();
+    }
 
     // 计算当前页需要展示的文件夹
-    const foldersToDisplay = folders.slice(currentPage * foldersPerPage, (currentPage + 1) * foldersPerPage);
+    const foldersToDisplay = allFolders.slice(currentPage * foldersPerPage, (currentPage + 1) * foldersPerPage);
 
-    // 清空当前页面内容
+    // 清空当前页面内容（不影响分页按钮）
     contentDiv.innerHTML = '';
 
     // 左侧展示文件夹列表
@@ -126,7 +191,7 @@ function displayContent() {
             folderDiv.appendChild(imgElement);
         });
 
-        // 显示视频路径及“打开”按钮
+        // 显示视频路径及"打开"按钮
         if (videos.length > 0) {
             const videoPathList = document.createElement('div');
             videoPathList.className = 'video-paths';
@@ -147,45 +212,8 @@ function displayContent() {
 
     contentDiv.appendChild(folderListDiv);
 
-    // 添加分页按钮并固定在页面左侧
-    const paginationDiv = document.createElement('div');
-    paginationDiv.className = 'pagination';
-
-    // 上一页按钮
-    if (currentPage > 0) {
-        const prevButton = document.createElement('button');
-        prevButton.innerText = '上一页';
-        prevButton.onclick = () => {
-            currentPage--;
-            displayContent();  // 重新加载上一页
-        };
-        paginationDiv.appendChild(prevButton);
-    }
-
-    // 页码按钮
-    for (let i = 0; i < totalPages; i++) {
-        const pageButton = document.createElement('button');
-        pageButton.innerText = i + 1;
-        pageButton.onclick = () => {
-            currentPage = i;
-            displayContent();  // 点击页码跳转到指定页面
-        };
-        paginationDiv.appendChild(pageButton);
-    }
-
-    // 下一页按钮
-    if ((currentPage + 1) * foldersPerPage < folders.length) {
-        const nextButton = document.createElement('button');
-        nextButton.innerText = '下一页';
-        nextButton.onclick = () => {
-            currentPage++;
-            displayContent();  // 重新加载下一页
-        };
-        paginationDiv.appendChild(nextButton);
-    }
-
-    // 将分页按钮添加到页面
-    contentDiv.appendChild(paginationDiv);
+    // 更新分页按钮状态（不重新创建，只更新）
+    updatePagination();
 
     // 自动滚动到页面顶部
     window.scrollTo(0, 0);
@@ -269,6 +297,25 @@ style.innerHTML = `
         font-size: 12px;
         cursor: pointer;
         min-width: 40px;
+        border: 1px solid #ccc;
+        background-color: #fff;
+        transition: all 0.2s ease;
+    }
+
+    .pagination button:hover:not(:disabled) {
+        background-color: #e0e0e0;
+    }
+
+    .pagination button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .pagination button.active {
+        background-color: #4CAF50;
+        color: white;
+        font-weight: bold;
+        border-color: #4CAF50;
     }
 
     .folder-title {
