@@ -431,16 +431,29 @@ function displayContent() {
 
         // 获取当前文件夹中的图片和视频
         const { videos, images } = getFilesInFolder(folder);
-        imagesToDisplay = images;  // 记录当前文件夹的所有图片
 
-        // 优先展示图片
-        images.forEach((image, index) => {
-            const imgElement = document.createElement('img');
-            imgElement.src = image;
-            imgElement.className = 'image';
-            imgElement.onclick = () => openImage(index);  // 点击图片时放大
-            folderDiv.appendChild(imgElement);
-        });
+        // 创建图片容器，使用 flex 布局横向排列
+        if (images.length > 0) {
+            const imagesContainer = document.createElement('div');
+            imagesContainer.className = 'images-container';
+            
+            // 优先展示图片
+            images.forEach((image, index) => {
+                const imgElement = document.createElement('img');
+                // 在 Windows 上，file:// 协议需要三个斜杠，路径使用正斜杠
+                const imagePath = image.replace(/\\/g, '/');
+                imgElement.src = `file:///${imagePath}`;
+                imgElement.className = 'image';
+                imgElement.onclick = () => openImage(images, index);  // 传递当前文件夹的图片列表和索引
+                imgElement.onerror = function() {
+                    // 如果图片加载失败，尝试其他路径格式
+                    this.src = image;  // 尝试直接使用路径
+                };
+                imagesContainer.appendChild(imgElement);
+            });
+            
+            folderDiv.appendChild(imagesContainer);
+        }
 
         // 显示视频路径及"打开"按钮
         if (videos.length > 0) {
@@ -471,46 +484,144 @@ function displayContent() {
 }
 
 // 打开放大的图片
-function openImage(index) {
-    const image = imagesToDisplay[index];
+function openImage(images, index) {
+    if (!images || images.length === 0 || index < 0 || index >= images.length) {
+        return;
+    }
+    
+    // 更新全局变量，用于键盘导航
+    imagesToDisplay = images;
+    currentImageIndex = index;
+    
+    // 在 Windows 上，file:// 协议需要三个斜杠，路径使用正斜杠
+    const imagePath = `file:///${images[index].replace(/\\/g, '/')}`;
 
     let modal = document.querySelector('.image-modal');  // 检查页面上是否已有模态框
     if (!modal) {
         // 如果没有模态框，则创建一个新的模态框
         modal = document.createElement('div');
         modal.className = 'image-modal';
+        
+        // 点击背景关闭
+        modal.onclick = (e) => {
+            if (e.target === modal) {
+                closeImageModal();
+            }
+        };
+        
         const closeButton = document.createElement('button');
         closeButton.innerText = '关闭';
+        closeButton.className = 'modal-close-btn';
         closeButton.onclick = () => {
-            document.body.removeChild(modal);  // 关闭模态框
+            closeImageModal();
         };
         modal.appendChild(closeButton);
+        
+        // 创建左侧切换按钮（上一张）
+        const prevButton = document.createElement('button');
+        prevButton.innerText = '‹';
+        prevButton.className = 'modal-nav-btn modal-prev-btn';
+        prevButton.onclick = (e) => {
+            e.stopPropagation();
+            navigateImage(-1);
+        };
+        modal.appendChild(prevButton);
+        
+        // 创建右侧切换按钮（下一张）
+        const nextButton = document.createElement('button');
+        nextButton.innerText = '›';
+        nextButton.className = 'modal-nav-btn modal-next-btn';
+        nextButton.onclick = (e) => {
+            e.stopPropagation();
+            navigateImage(1);
+        };
+        modal.appendChild(nextButton);
+        
         document.body.appendChild(modal);
     }
 
     // 更新模态框中的图片
     const imgElement = modal.querySelector('.modal-image');
     if (imgElement) {
-        imgElement.src = image;  // 如果模态框已经有图片元素，更新其源
+        imgElement.src = imagePath;  // 如果模态框已经有图片元素，更新其源
+        imgElement.onerror = function() {
+            // 如果图片加载失败，尝试直接使用路径
+            this.src = images[index];
+        };
     } else {
         const newImgElement = document.createElement('img');
-        newImgElement.src = image;
+        newImgElement.src = imagePath;
         newImgElement.className = 'modal-image';
+        newImgElement.onerror = function() {
+            // 如果图片加载失败，尝试直接使用路径
+            this.src = images[index];
+        };
+        // 点击图片本身不关闭
+        newImgElement.onclick = (e) => {
+            e.stopPropagation();
+        };
         modal.appendChild(newImgElement);
     }
+    
+    // 更新切换按钮的显示状态（如果只有一张图片，隐藏按钮）
+    const prevBtn = modal.querySelector('.modal-prev-btn');
+    const nextBtn = modal.querySelector('.modal-next-btn');
+    if (prevBtn && nextBtn) {
+        if (images.length <= 1) {
+            prevBtn.style.display = 'none';
+            nextBtn.style.display = 'none';
+        } else {
+            prevBtn.style.display = 'flex';
+            nextBtn.style.display = 'flex';
+        }
+    }
+}
 
-    // 设置当前显示的图片索引
-    currentImageIndex = index;
+// 关闭图片模态框
+function closeImageModal() {
+    const modal = document.querySelector('.image-modal');
+    if (modal) {
+        document.body.removeChild(modal);
+    }
+}
+
+// 切换图片（direction: -1 上一张, 1 下一张）
+function navigateImage(direction) {
+    if (!imagesToDisplay || imagesToDisplay.length === 0) return;
+    
+    const modal = document.querySelector('.image-modal');
+    if (!modal) return;
+    
+    // 计算新的索引
+    if (direction === -1) {
+        currentImageIndex = (currentImageIndex === 0) ? imagesToDisplay.length - 1 : currentImageIndex - 1;
+    } else {
+        currentImageIndex = (currentImageIndex === imagesToDisplay.length - 1) ? 0 : currentImageIndex + 1;
+    }
+    
+    // 更新图片
+    const img = modal.querySelector('.modal-image');
+    if (img) {
+        const imagePath = `file:///${imagesToDisplay[currentImageIndex].replace(/\\/g, '/')}`;
+        img.src = imagePath;
+        img.onerror = function() {
+            // 如果图片加载失败，尝试直接使用路径
+            this.src = imagesToDisplay[currentImageIndex];
+        };
+    }
 }
 
 // 监听键盘方向键，左右切换图片
 function handleKeyDown(event) {
+    const modal = document.querySelector('.image-modal');
+    if (!modal) return;  // 如果没有打开的模态框，不处理键盘事件
+    
     if (event.key === 'ArrowLeft') {
-        currentImageIndex = (currentImageIndex === 0) ? imagesToDisplay.length - 1 : currentImageIndex - 1;
-        openImage(currentImageIndex);
+        navigateImage(-1);  // 上一张
     } else if (event.key === 'ArrowRight') {
-        currentImageIndex = (currentImageIndex === imagesToDisplay.length - 1) ? 0 : currentImageIndex + 1;
-        openImage(currentImageIndex);
+        navigateImage(1);  // 下一张
+    } else if (event.key === 'Escape') {
+        closeImageModal();
     }
 }
 
@@ -672,11 +783,113 @@ style.innerHTML = `
         overflow-wrap: break-word;  /* 允许长路径换行 */
     }
 
-    .image {
+    .images-container {
+        display: flex;
+        flex-wrap: wrap;  /* 允许换行 */
+        gap: 10px;  /* 图片之间的间距 */
+        margin: 10px 0;
         max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .image {
+        max-width: 300px;  /* 限制图片最大宽度 */
+        max-height: 300px;  /* 限制图片最大高度 */
+        width: auto;
         height: auto;
-        margin: 5px;
-        display: block;  /* 确保图片不会溢出 */
+        object-fit: contain;  /* 保持图片比例 */
+        cursor: pointer;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        transition: transform 0.2s ease;
+        box-sizing: border-box;
+    }
+
+    .image:hover {
+        transform: scale(1.05);  /* 悬停时稍微放大 */
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    /* 图片模态框样式 */
+    .image-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: rgba(0, 0, 0, 0.9);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 10000;
+        cursor: pointer;
+    }
+
+    .modal-image {
+        max-width: 90vw;
+        max-height: 90vh;
+        object-fit: contain;
+        cursor: default;
+    }
+
+    .modal-close-btn {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        padding: 10px 20px;
+        background-color: rgba(255, 255, 255, 0.9);
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 16px;
+        z-index: 10001;
+        transition: background-color 0.3s ease;
+    }
+
+    .modal-close-btn:hover {
+        background-color: rgba(255, 255, 255, 1);
+    }
+
+    .modal-nav-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 60px;
+        height: 60px;
+        background-color: rgba(0, 0, 0, 0.5);
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 36px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10001;
+        transition: all 0.3s ease;
+        user-select: none;
+    }
+
+    .modal-nav-btn:hover {
+        background-color: rgba(0, 0, 0, 0.7);
+        transform: translateY(-50%) scale(1.1);
+    }
+
+    .modal-nav-btn:active {
+        transform: translateY(-50%) scale(0.95);
+    }
+
+    .modal-prev-btn {
+        left: 30px;
+    }
+
+    .modal-next-btn {
+        right: 30px;
+    }
+
+    /* 如果只有一张图片，隐藏切换按钮 */
+    .modal-nav-btn[style*="display: none"] {
+        display: none !important;
     }
 `;
 document.head.appendChild(style);
