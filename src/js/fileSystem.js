@@ -23,6 +23,21 @@ function getFolders(dir) {
     return results;
 }
 
+// 从多个目录路径获取所有文件夹
+function getFoldersFromMultiplePaths(directoryPaths) {
+    let allFolders = [];
+    directoryPaths.forEach(dirPath => {
+        try {
+            const folders = getFolders(dirPath);
+            allFolders = allFolders.concat(folders);
+            console.log(`从 ${dirPath} 扫描到 ${folders.length} 个文件夹`);
+        } catch (error) {
+            console.error(`扫描路径 ${dirPath} 失败:`, error);
+        }
+    });
+    return allFolders;
+}
+
 // 将文件夹列表写入文件
 function saveFoldersToFile(folders) {
     try {
@@ -171,6 +186,7 @@ function truncateText(text, maxLength = 100) {
 
 module.exports = {
     getFolders,
+    getFoldersFromMultiplePaths,
     saveFoldersToFile,
     getFilesInFolder,
     getShortcutsInFolder,

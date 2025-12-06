@@ -2,8 +2,11 @@ const path = require('path');
 
 // 配置常量
 module.exports = {
-    // 目录路径
-    directoryPath: 'H:\\new',
+    // 目录路径（支持多个路径）
+    directoryPaths: [
+        'H:\\new',
+        'G:\\new'
+    ],
     
     // 数据文件路径
     dataFiles: {

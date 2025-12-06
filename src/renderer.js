@@ -278,7 +278,7 @@ function displayContent() {
     const contentDiv = document.getElementById('content');
     
     if (appState.allFolders.length === 0) {
-        appState.allFolders = fileSystem.getFolders(config.directoryPath);
+        appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
         fileSystem.saveFoldersToFile(appState.allFolders);
         uiComponents.initSearchBar((keyword) => {
             // 搜索时切换到默认分类
