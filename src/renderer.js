@@ -6,6 +6,8 @@ const directoryPath = 'H:\\new';  // 修改为你要搜索的目录
 const outputFile = path.join(__dirname, 'folders.txt');  // 输出文件路径
 const favoritesFile = path.join(__dirname, 'favorites.json');  // 收藏数据文件
 const likesFile = path.join(__dirname, 'likes.json');  // 点赞数据文件
+const dislikesFile = path.join(__dirname, 'dislikes.json');  // 点踩数据文件
+const openCountsFile = path.join(__dirname, 'openCounts.json');  // 打开次数数据文件
 let currentPage = 0;  // 当前分页页数
 const foldersPerPage = 10;  // 每页展示的文件夹数
 let totalPages = 0;  // 总页数
@@ -19,7 +21,10 @@ let searchKeyword = '';  // 当前搜索关键词
 let filteredFolders = [];  // 搜索过滤后的文件夹列表
 let favoritesData = {};  // 收藏数据 {folderPath: [collection1, collection2, ...]}
 let likesData = {};  // 点赞数据 {folderPath: count}
+let dislikesData = {};  // 点踩数据 {folderPath: count}
+let openCountsData = {};  // 打开次数数据 {folderPath: count}
 let sortMode = 'likes';  // 排序模式：'default' 或 'likes'，默认按点赞排序
+let likeSortMode = 'likes';  // 点赞排序子模式：'likes' 或 'dislikes'
 
 // 加载收藏数据
 function loadFavorites() {
@@ -831,6 +836,37 @@ function initPagination() {
     sortTabDiv.appendChild(likesTab);
     
     document.body.appendChild(sortTabDiv);
+    
+    // 创建点赞排序子选项
+    const likeSortSubTabDiv = document.createElement('div');
+    likeSortSubTabDiv.id = 'like-sort-sub-tab';
+    likeSortSubTabDiv.className = 'like-sort-sub-tab';
+    
+    const likesSortBtn = document.createElement('button');
+    likesSortBtn.id = 'like-sort-likes';
+    likesSortBtn.innerText = '点赞';
+    likesSortBtn.className = 'like-sort-sub-btn active';
+    likesSortBtn.onclick = () => {
+        likeSortMode = 'likes';
+        updateLikeSortTab();
+        currentPage = 0;
+        displayContent();
+    };
+    likeSortSubTabDiv.appendChild(likesSortBtn);
+    
+    const dislikesSortBtn = document.createElement('button');
+    dislikesSortBtn.id = 'like-sort-dislikes';
+    dislikesSortBtn.innerText = '点踩';
+    dislikesSortBtn.className = 'like-sort-sub-btn';
+    dislikesSortBtn.onclick = () => {
+        likeSortMode = 'dislikes';
+        updateLikeSortTab();
+        currentPage = 0;
+        displayContent();
+    };
+    likeSortSubTabDiv.appendChild(dislikesSortBtn);
+    
+    document.body.appendChild(likeSortSubTabDiv);
 
     paginationDiv = document.createElement('div');
     paginationDiv.className = 'pagination';
@@ -841,14 +877,37 @@ function initPagination() {
 function updateSortTab() {
     const defaultTab = document.getElementById('sort-tab-default');
     const likesTab = document.getElementById('sort-tab-likes');
+    const likeSortSubTab = document.getElementById('like-sort-sub-tab');
     
     if (defaultTab && likesTab) {
         if (sortMode === 'default') {
             defaultTab.classList.add('active');
             likesTab.classList.remove('active');
+            if (likeSortSubTab) {
+                likeSortSubTab.style.display = 'none';  // 隐藏子排序选项
+            }
         } else {
             defaultTab.classList.remove('active');
             likesTab.classList.add('active');
+            if (likeSortSubTab) {
+                likeSortSubTab.style.display = 'flex';  // 显示子排序选项
+            }
+        }
+    }
+}
+
+// 更新点赞排序子tab状态
+function updateLikeSortTab() {
+    const likesSortBtn = document.getElementById('like-sort-likes');
+    const dislikesSortBtn = document.getElementById('like-sort-dislikes');
+    
+    if (likesSortBtn && dislikesSortBtn) {
+        if (likeSortMode === 'likes') {
+            likesSortBtn.classList.add('active');
+            dislikesSortBtn.classList.remove('active');
+        } else {
+            likesSortBtn.classList.remove('active');
+            dislikesSortBtn.classList.add('active');
         }
     }
 }
@@ -917,6 +976,8 @@ function displayContent() {
         initPagination();
         // 更新排序tab状态
         updateSortTab();
+        // 更新点赞排序子tab状态
+        updateLikeSortTab();
     }
 
     // 根据是否有搜索关键词决定使用哪个文件夹列表
@@ -924,12 +985,21 @@ function displayContent() {
     
     // 根据排序模式排序
     if (sortMode === 'likes') {
-        // 按点赞数降序排序
-        foldersToUse = [...foldersToUse].sort((a, b) => {
-            const likesA = getLikeCount(a);
-            const likesB = getLikeCount(b);
-            return likesB - likesA;  // 降序
-        });
+        if (likeSortMode === 'likes') {
+            // 按点赞数降序排序
+            foldersToUse = [...foldersToUse].sort((a, b) => {
+                const likesA = getLikeCount(a);
+                const likesB = getLikeCount(b);
+                return likesB - likesA;  // 降序
+            });
+        } else if (likeSortMode === 'dislikes') {
+            // 按点踩数降序排序
+            foldersToUse = [...foldersToUse].sort((a, b) => {
+                const dislikesA = getDislikeCount(a);
+                const dislikesB = getDislikeCount(b);
+                return dislikesB - dislikesA;  // 降序
+            });
+        }
     }
     
     // 计算总页数
@@ -960,6 +1030,12 @@ function displayContent() {
         const folderTitle = document.createElement('h3');
         folderTitle.innerText = folderName;
 
+        // 获取文件夹创建时间
+        const creationTime = getFolderCreationTime(folder);
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'folder-time';
+        timeSpan.innerText = creationTime;
+        
         // 计算并显示文件夹大小
         const folderSize = getFolderSize(folder);
         const formattedSize = formatFileSize(folderSize);
@@ -968,10 +1044,16 @@ function displayContent() {
         sizeSpan.innerText = formattedSize;
 
         // 创建打开文件夹按钮
+        const openCount = getOpenCount(folder);
         const openButton = document.createElement('button');
-        openButton.innerText = '打开';
+        openButton.innerHTML = `打开 <span class="open-count">${openCount}</span>`;
         openButton.className = 'open-btn';  // 添加一个类来控制按钮样式
-        openButton.onclick = () => openFolder(folder);  // 点击按钮时调用打开文件夹函数
+        openButton.setAttribute('data-folder-path', folder);  // 添加数据属性以便更新
+        openButton.onclick = () => {
+            incrementOpenCount(folder);
+            updateOpenButton(folder);
+            openFolder(folder);  // 点击按钮时调用打开文件夹函数
+        };
         
         // 检测并创建快捷方式按钮
         const shortcuts = getShortcutsInFolder(folder);
@@ -1004,9 +1086,21 @@ function displayContent() {
         const likeCount = getLikeCount(folder);
         likeButton.innerHTML = `👍 ${likeCount}`;
         likeButton.className = 'like-btn';
+        likeButton.title = '点赞';
         likeButton.setAttribute('data-folder-path', folder);  // 添加数据属性以便更新
         likeButton.onclick = (e) => {
             likeFolder(folder, e);
+        };
+        
+        // 创建点踩按钮（使用红色icon）
+        const dislikeButton = document.createElement('button');
+        const dislikeCount = getDislikeCount(folder);
+        dislikeButton.innerHTML = `<span class="dislike-icon">👎</span> ${dislikeCount}`;
+        dislikeButton.className = 'dislike-btn';
+        dislikeButton.title = '点踩';
+        dislikeButton.setAttribute('data-folder-path', folder);  // 添加数据属性以便更新
+        dislikeButton.onclick = (e) => {
+            dislikeFolder(folder, e);
         };
         
         // 创建收藏按钮
@@ -1027,7 +1121,7 @@ function displayContent() {
         if (collections.includes('无码')) {
             categoryIcon = document.createElement('span');
             categoryIcon.className = 'category-icon category-uncensored';
-            categoryIcon.innerHTML = '○';
+            categoryIcon.innerHTML = '<span class="category-icon-symbol">○</span><span class="category-icon-text">无</span>';
             categoryIcon.title = '无码';
             categoryIcon.style.cursor = 'pointer';
             categoryIcon.onclick = (e) => {
@@ -1037,7 +1131,7 @@ function displayContent() {
         } else if (collections.includes('AI去码')) {
             categoryIcon = document.createElement('span');
             categoryIcon.className = 'category-icon category-ai-decensored';
-            categoryIcon.innerHTML = '◐';
+            categoryIcon.innerHTML = '<span class="category-icon-symbol">◐</span><span class="category-icon-text">半</span>';
             categoryIcon.title = 'AI去码';
             categoryIcon.style.cursor = 'pointer';
             categoryIcon.onclick = (e) => {
@@ -1047,7 +1141,7 @@ function displayContent() {
         } else if (collections.includes('有码')) {
             categoryIcon = document.createElement('span');
             categoryIcon.className = 'category-icon category-censored';
-            categoryIcon.innerHTML = '●';
+            categoryIcon.innerHTML = '<span class="category-icon-symbol">●</span><span class="category-icon-text">有</span>';
             categoryIcon.title = '有码';
             categoryIcon.style.cursor = 'pointer';
             categoryIcon.onclick = (e) => {
@@ -1063,15 +1157,38 @@ function displayContent() {
         if (shortcutButton) {
             titleDiv.appendChild(shortcutButton);  // 在大小显示前面添加快捷方式按钮
         }
+        if (creationTime) {
+            titleDiv.appendChild(timeSpan);  // 在大小显示左边添加创建时间
+        }
         titleDiv.appendChild(sizeSpan);  // 在打开按钮左边添加大小显示
         titleDiv.appendChild(openButton);
         titleDiv.appendChild(likeButton);
+        titleDiv.appendChild(dislikeButton);  // 在点赞按钮右边添加点踩按钮
         titleDiv.appendChild(favoriteButton);
         if (categoryIcon) {
             titleDiv.appendChild(categoryIcon);  // 在收藏按钮右边添加分类图标
         }
 
         folderDiv.appendChild(titleDiv);  // 文件夹的标题和按钮放在同一个 div 里
+        
+        // 在按钮行下方显示收藏夹标签
+        if (collections.length > 0) {
+            const tagsContainer = document.createElement('div');
+            tagsContainer.className = 'folder-tags';
+            
+            collections.forEach(collection => {
+                const tag = document.createElement('span');
+                tag.className = 'folder-tag';
+                tag.innerText = collection;
+                tag.onclick = (e) => {
+                    e.stopPropagation();
+                    showFavoriteDialog(folder);
+                };
+                tagsContainer.appendChild(tag);
+            });
+            
+            folderDiv.appendChild(tagsContainer);
+        }
 
         // 获取当前文件夹中的图片和视频
         const { videos, images } = getFilesInFolder(folder);
@@ -1125,6 +1242,9 @@ function displayContent() {
     
     // 更新排序tab状态
     updateSortTab();
+    
+    // 更新点赞排序子tab状态
+    updateLikeSortTab();
 
     // 自动滚动到页面顶部
     window.scrollTo(0, 0);
@@ -1274,9 +1394,145 @@ function handleKeyDown(event) {
 
 document.addEventListener('keydown', handleKeyDown);  // 监听键盘事件
 
+// 加载点踩数据
+function loadDislikes() {
+    try {
+        if (fs.existsSync(dislikesFile)) {
+            const data = fs.readFileSync(dislikesFile, 'utf-8');
+            dislikesData = JSON.parse(data);
+        } else {
+            dislikesData = {};
+        }
+    } catch (error) {
+        console.error('加载点踩数据失败:', error);
+        dislikesData = {};
+    }
+}
+
+// 保存点踩数据（按点踩数排序）
+function saveDislikes() {
+    try {
+        // 将对象转换为数组，按点踩数降序排序
+        const sortedEntries = Object.entries(dislikesData).sort((a, b) => {
+            return b[1] - a[1];  // 按点踩数降序
+        });
+        
+        // 转换回对象（保持排序）
+        const sortedDislikesData = {};
+        sortedEntries.forEach(([key, value]) => {
+            sortedDislikesData[key] = value;
+        });
+        
+        fs.writeFileSync(dislikesFile, JSON.stringify(sortedDislikesData, null, 2), 'utf-8');
+    } catch (error) {
+        console.error('保存点踩数据失败:', error);
+    }
+}
+
+// 获取文件夹的点踩数
+function getDislikeCount(folderPath) {
+    return dislikesData[folderPath] || 0;
+}
+
+// 点踩文件夹
+function dislikeFolder(folderPath, event) {
+    if (event) {
+        event.stopPropagation();  // 阻止事件冒泡
+    }
+    
+    if (!dislikesData[folderPath]) {
+        dislikesData[folderPath] = 0;
+    }
+    dislikesData[folderPath]++;
+    saveDislikes();
+    
+    // 只更新点踩按钮，不重新渲染整个页面
+    updateDislikeButton(folderPath);
+}
+
+// 更新点踩按钮
+function updateDislikeButton(folderPath) {
+    // 通过data属性找到对应的点踩按钮
+    const dislikeButton = document.querySelector(`.dislike-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+    if (dislikeButton) {
+        const dislikeCount = getDislikeCount(folderPath);
+        dislikeButton.innerHTML = `<span class="dislike-icon">👎</span> ${dislikeCount}`;
+    }
+}
+
+// 更新打开按钮
+function updateOpenButton(folderPath) {
+    // 通过data属性找到对应的打开按钮
+    const openButton = document.querySelector(`.open-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+    if (openButton) {
+        const openCount = getOpenCount(folderPath);
+        const openCountSpan = openButton.querySelector('.open-count');
+        if (openCountSpan) {
+            openCountSpan.innerText = openCount;
+        } else {
+            openButton.innerHTML = `打开 <span class="open-count">${openCount}</span>`;
+        }
+    }
+}
+
+// 加载打开次数数据
+function loadOpenCounts() {
+    try {
+        if (fs.existsSync(openCountsFile)) {
+            const data = fs.readFileSync(openCountsFile, 'utf-8');
+            openCountsData = JSON.parse(data);
+        } else {
+            openCountsData = {};
+        }
+    } catch (error) {
+        console.error('加载打开次数数据失败:', error);
+        openCountsData = {};
+    }
+}
+
+// 保存打开次数数据
+function saveOpenCounts() {
+    try {
+        fs.writeFileSync(openCountsFile, JSON.stringify(openCountsData, null, 2), 'utf-8');
+    } catch (error) {
+        console.error('保存打开次数数据失败:', error);
+    }
+}
+
+// 获取文件夹的打开次数
+function getOpenCount(folderPath) {
+    return openCountsData[folderPath] || 0;
+}
+
+// 增加打开次数
+function incrementOpenCount(folderPath) {
+    if (!openCountsData[folderPath]) {
+        openCountsData[folderPath] = 0;
+    }
+    openCountsData[folderPath]++;
+    saveOpenCounts();
+}
+
+// 获取文件夹创建时间
+function getFolderCreationTime(folderPath) {
+    try {
+        const stats = fs.statSync(folderPath);
+        const creationTime = stats.birthtime || stats.ctime;
+        const year = creationTime.getFullYear();
+        const month = String(creationTime.getMonth() + 1).padStart(2, '0');
+        const day = String(creationTime.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    } catch (error) {
+        console.error('获取文件夹创建时间失败:', error);
+        return '';
+    }
+}
+
 // 页面加载时加载数据并显示内容
 loadFavorites();
 loadLikes();
+loadDislikes();
+loadOpenCounts();
 displayContent();
 
 
@@ -1337,9 +1593,9 @@ style.innerHTML = `
     }
 
     .folder-list {
-        margin-left: 200px;  /* 给左侧分页按钮和排序tab留出空间 */
+        margin-left: 100px;  /* 给左侧分页按钮和排序tab留出空间（宽度缩小一半） */
         padding: 20px;
-        max-width: calc(100% - 200px);  /* 防止内容溢出 */
+        max-width: calc(100% - 100px);  /* 防止内容溢出 */
         box-sizing: border-box;
         overflow-x: hidden;  /* 防止横向滚动 */
     }
@@ -1348,7 +1604,7 @@ style.innerHTML = `
         position: fixed;
         top: 70px;  /* 从搜索栏下方开始 */
         left: 0;
-        width: 150px;
+        width: 75px;  /* 宽度缩小一半 */
         display: flex;
         flex-direction: row;  /* 左右排列 */
         gap: 0;
@@ -1356,6 +1612,46 @@ style.innerHTML = `
         background-color: #e0e0e0;
         border-right: 1px solid #ddd;
         z-index: 101;  /* 在分页按钮之上 */
+    }
+
+    .like-sort-sub-tab {
+        position: fixed;
+        top: 110px;  /* 从排序tab下方开始 */
+        left: 0;
+        width: 75px;  /* 宽度缩小一半 */
+        display: none;  /* 默认隐藏，当选择"按点赞"时显示 */
+        flex-direction: row;  /* 左右排列 */
+        gap: 0;
+        padding: 0;
+        background-color: #d0d0d0;
+        border-right: 1px solid #ddd;
+        z-index: 100;  /* 在分页按钮之上 */
+    }
+
+    .like-sort-sub-btn {
+        flex: 1;  /* 平均分配宽度 */
+        padding: 6px 3px;
+        font-size: 11px;
+        cursor: pointer;
+        border: none;
+        border-right: 1px solid #ccc;
+        background-color: #e8e8e8;
+        transition: all 0.2s ease;
+        text-align: center;
+    }
+
+    .like-sort-sub-btn:last-child {
+        border-right: none;
+    }
+
+    .like-sort-sub-btn:hover {
+        background-color: #d8d8d8;
+    }
+
+    .like-sort-sub-btn.active {
+        background-color: #66BB6A;
+        color: white;
+        font-weight: bold;
     }
 
     .sort-tab-btn {
@@ -1387,28 +1683,52 @@ style.innerHTML = `
 
     .pagination {
         position: fixed;
-        top: 110px;  /* 从排序tab下方开始（tab高度约40px） */
+        top: 150px;  /* 从子排序tab下方开始 */
         left: 0;
-        width: 150px;  /* 控制按钮宽度 */
-        max-height: calc(100vh - 130px);  /* 最大高度，留出搜索栏、排序tab和底部空间 */
+        width: 75px;  /* 宽度缩小一半 */
+        max-height: calc(100vh - 170px);  /* 最大高度，留出搜索栏、排序tab、子排序tab和底部空间 */
         overflow-y: auto;  /* 支持垂直滚动 */
+        overflow-x: hidden;
         display: flex;
         flex-direction: column;
-        gap: 5px;
-        padding: 10px;
-        background-color: #f0f0f0;
-        border-right: 1px solid #ddd;
+        gap: 4px;
+        padding: 8px 4px;
+        background: linear-gradient(180deg, #f8f8f8 0%, #f0f0f0 100%);
+        border-right: 2px solid #ddd;
+        border-radius: 0 8px 8px 0;
+        box-shadow: 2px 0 4px rgba(0,0,0,0.1);
         z-index: 100;  /* 确保在内容之上，但低于搜索栏 */
     }
 
+    /* 美化滚动条 */
+    .pagination::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .pagination::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 3px;
+    }
+
+    .pagination::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 3px;
+    }
+
+    .pagination::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+
     .pagination button {
-        padding: 5px 10px;
-        font-size: 12px;
+        padding: 6px 4px;
+        font-size: 11px;
         cursor: pointer;
-        min-width: 40px;
+        width: 100%;
         border: 1px solid #ccc;
+        border-radius: 4px;
         background-color: #fff;
         transition: all 0.2s ease;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
     }
 
     .pagination button:hover:not(:disabled) {
@@ -1440,8 +1760,8 @@ style.innerHTML = `
         flex: 1;  /* 占据剩余空间 */
     }
 
-    .folder-size {
-        color: rgba(0, 0, 0, 0.5);  /* 50%灰色 */
+    .folder-time {
+        color: rgba(0, 0, 0, 0.3);  /* 30%灰色 */
         font-size: 12px;
         margin-left: 10px;
         margin-right: 5px;
@@ -1449,7 +1769,16 @@ style.innerHTML = `
         white-space: nowrap;  /* 不换行 */
     }
 
-    .open-btn, .like-btn, .favorite-btn, .shortcut-btn {
+    .folder-size {
+        color: rgba(0, 0, 0, 0.5);  /* 50%灰色 */
+        font-size: 12px;
+        margin-left: 5px;
+        margin-right: 5px;
+        flex-shrink: 0;  /* 不收缩 */
+        white-space: nowrap;  /* 不换行 */
+    }
+
+    .open-btn, .like-btn, .dislike-btn, .favorite-btn, .shortcut-btn {
         font-size: 12px;
         padding: 5px 10px;
         cursor: pointer;
@@ -1461,8 +1790,32 @@ style.innerHTML = `
         transition: all 0.2s ease;
     }
 
-    .open-btn:hover, .like-btn:hover, .favorite-btn:hover, .shortcut-btn:hover {
+    .open-btn:hover, .like-btn:hover, .dislike-btn:hover, .favorite-btn:hover, .shortcut-btn:hover {
         background-color: #f0f0f0;
+    }
+
+    .dislike-btn {
+        background-color: #ffebee;
+    }
+
+    .dislike-btn:hover {
+        background-color: #ffcdd2;
+    }
+
+    .dislike-icon {
+        filter: hue-rotate(340deg) saturate(4) brightness(1.2) contrast(1.1);
+        display: inline-block;
+        font-size: 1em;  /* 和按钮字体大小一致 */
+        line-height: 1;
+        color: #f44336;  /* 红色，虽然对emoji可能无效，但作为备用 */
+        vertical-align: middle;
+    }
+
+    .open-count {
+        font-size: 10px;
+        color: #666;
+        margin-left: 3px;
+        font-weight: normal;
     }
 
     .shortcut-btn {
@@ -1505,6 +1858,34 @@ style.innerHTML = `
         max-width: 100%;
         box-sizing: border-box;
         overflow-x: hidden;  /* 防止横向滚动 */
+    }
+
+    .folder-tags {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;  /* 右对齐 */
+        gap: 5px;
+        margin-top: 8px;
+        margin-left: 0;
+        padding-left: 0;
+    }
+
+    .folder-tag {
+        display: inline-block;
+        padding: 3px 8px;
+        font-size: 11px;
+        background-color: #e3f2fd;
+        color: #1976d2;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid #90caf9;
+    }
+
+    .folder-tag:hover {
+        background-color: #bbdefb;
+        border-color: #64b5f6;
+        transform: scale(1.05);
     }
 
     .video-paths {
@@ -1808,39 +2189,70 @@ style.innerHTML = `
     }
 
     .category-icon {
-        font-size: 16px;
+        font-size: 12px;
         line-height: 1;
         margin-left: 5px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 16px;
-        height: 16px;
+        gap: 2px;
         vertical-align: middle;
         transition: opacity 0.2s ease;
         position: relative;
+        white-space: nowrap;
     }
 
     .category-icon:hover {
         opacity: 0.7;
     }
 
+    .category-icon-symbol {
+        font-size: 14px;
+        line-height: 1;
+        display: inline-block;
+    }
+
+    .category-icon-text {
+        font-size: 11px;
+        line-height: 1;
+        display: inline-block;
+        font-weight: normal;
+    }
+
     .category-icon.category-uncensored {
         color: #333;
-        font-size: 16px;
-        font-weight: normal;
+    }
+
+    .category-icon.category-uncensored .category-icon-symbol {
+        color: #333;
+    }
+
+    .category-icon.category-uncensored .category-icon-text {
+        color: #333;
     }
 
     .category-icon.category-ai-decensored {
         color: #666;
-        font-size: 16px;
-        font-weight: normal;
+    }
+
+    .category-icon.category-ai-decensored .category-icon-symbol {
+        color: #666;
+    }
+
+    .category-icon.category-ai-decensored .category-icon-text {
+        color: #666;
     }
 
     .category-icon.category-censored {
         color: #000;
-        font-size: 16px;
-        font-weight: normal;
+    }
+
+    .category-icon.category-censored .category-icon-symbol {
+        color: #000;
+    }
+
+    .category-icon.category-censored .category-icon-text {
+        color: #000;
     }
 
     /* 快捷方式工具提示样式 */
