@@ -193,6 +193,46 @@ function getFilesInFolder(folder) {
     return files;
 }
 
+// 递归计算文件夹大小（字节）
+function getFolderSize(folderPath) {
+    let totalSize = 0;
+    try {
+        const items = fs.readdirSync(folderPath);
+        items.forEach(item => {
+            const itemPath = path.join(folderPath, item);
+            try {
+                const stat = fs.statSync(itemPath);
+                if (stat.isDirectory()) {
+                    // 递归计算子文件夹
+                    totalSize += getFolderSize(itemPath);
+                } else {
+                    // 累加文件大小
+                    totalSize += stat.size;
+                }
+            } catch (error) {
+                // 忽略无法访问的文件或文件夹
+                console.error(`无法访问: ${itemPath}`, error);
+            }
+        });
+    } catch (error) {
+        console.error(`无法读取文件夹: ${folderPath}`, error);
+    }
+    return totalSize;
+}
+
+// 格式化文件大小
+function formatFileSize(bytes) {
+    const mb = bytes / (1024 * 1024);  // 转换为MB
+    if (mb >= 1024) {
+        // 大于等于1GB，显示为G
+        const gb = mb / 1024;
+        return `${gb.toFixed(1)}G`;
+    } else {
+        // 小于1GB，显示为M
+        return `${Math.round(mb)}M`;
+    }
+}
+
 // 打开文件夹
 function openFolder(folder) {
     const command = process.platform === 'win32' ? `explorer "${folder}"` : `open "${folder}"`;  // 根据操作系统选择打开命令
@@ -774,6 +814,13 @@ function displayContent() {
         const folderTitle = document.createElement('h3');
         folderTitle.innerText = folderName;
 
+        // 计算并显示文件夹大小
+        const folderSize = getFolderSize(folder);
+        const formattedSize = formatFileSize(folderSize);
+        const sizeSpan = document.createElement('span');
+        sizeSpan.className = 'folder-size';
+        sizeSpan.innerText = formattedSize;
+
         // 创建打开文件夹按钮
         const openButton = document.createElement('button');
         openButton.innerText = '打开';
@@ -806,6 +853,7 @@ function displayContent() {
         const titleDiv = document.createElement('div');
         titleDiv.className = 'folder-title';
         titleDiv.appendChild(folderTitle);
+        titleDiv.appendChild(sizeSpan);  // 在打开按钮左边添加大小显示
         titleDiv.appendChild(openButton);
         titleDiv.appendChild(likeButton);
         titleDiv.appendChild(favoriteButton);
@@ -1177,6 +1225,15 @@ style.innerHTML = `
         margin-right: auto;  /* 让标题占据剩余空间 */
         word-break: break-word;  /* 允许长标题换行 */
         flex: 1;  /* 占据剩余空间 */
+    }
+
+    .folder-size {
+        color: rgba(0, 0, 0, 0.5);  /* 50%灰色 */
+        font-size: 12px;
+        margin-left: 10px;
+        margin-right: 5px;
+        flex-shrink: 0;  /* 不收缩 */
+        white-space: nowrap;  /* 不换行 */
     }
 
     .open-btn, .like-btn, .favorite-btn {
