@@ -1,4 +1,5 @@
 const path = require('path');
+const { clipboard } = require('electron');
 const config = require('../config');
 const dataManager = require('../dataManager');
 const fileSystem = require('../fileSystem');
@@ -41,6 +42,35 @@ class UIComponents {
             }, 300);
         });
         
+        const pasteButton = document.createElement('button');
+        pasteButton.innerHTML = '📋 粘贴';
+        pasteButton.className = 'search-paste-btn';
+        pasteButton.onclick = () => {
+            try {
+                // 使用 Electron 的 clipboard API
+                const text = clipboard.readText();
+                if (text) {
+                    searchInput.value = text;
+                    this.searchKeyword = text;
+                    if (onSearch) onSearch(text);
+                }
+            } catch (err) {
+                console.error('粘贴失败:', err);
+                // 备用方案：尝试使用 Web API
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    navigator.clipboard.readText().then(text => {
+                        if (text) {
+                            searchInput.value = text;
+                            this.searchKeyword = text;
+                            if (onSearch) onSearch(text);
+                        }
+                    }).catch(err => {
+                        console.error('Web 剪贴板 API 失败:', err);
+                    });
+                }
+            }
+        };
+        
         const clearButton = document.createElement('button');
         clearButton.innerText = '清空';
         clearButton.className = 'search-clear-btn';
@@ -52,6 +82,7 @@ class UIComponents {
         };
         
         this.searchBar.appendChild(searchInput);
+        this.searchBar.appendChild(pasteButton);
         this.searchBar.appendChild(clearButton);
         document.body.insertBefore(this.searchBar, document.body.firstChild);
     }

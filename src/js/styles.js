@@ -110,8 +110,8 @@ function initStyles() {
         min-width: 300px;
         max-width: 500px;
         padding: 10px;
-        background-color: #fff;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        background-color: transparent !important;
+        box-shadow: none !important;
         z-index: 1002;
     }
     
@@ -121,14 +121,79 @@ function initStyles() {
         font-size: 14px !important;
         border: 2px solid #ddd;
         border-radius: 5px;
-        outline: none;
+        outline: none !important;
         transition: border-color 0.3s ease;
         min-width: 200px;
+        box-shadow: none !important;
+    }
+    
+    .search-input:focus {
+        box-shadow: none !important;
+        outline: none !important;
+    }
+    
+    .search-input:hover {
+        box-shadow: none !important;
+    }
+    
+    .search-paste-btn {
+        padding: 6px 15px !important;
+        font-size: 12px !important;
+        box-shadow: none !important;
+        background-color: #4CAF50 !important;
+        color: white !important;
+        border: none !important;
+        border-radius: 5px !important;
+        cursor: pointer !important;
+        transition: all 0.3s ease !important;
+        font-weight: 500 !important;
+    }
+    
+    .search-paste-btn:hover {
+        box-shadow: none !important;
+        background-color: #45a049 !important;
+        transform: translateY(-1px) !important;
+    }
+    
+    .search-paste-btn:focus {
+        box-shadow: none !important;
+        outline: none !important;
+    }
+    
+    .search-paste-btn:active {
+        box-shadow: none !important;
+        transform: translateY(0) !important;
+        background-color: #3d8b40 !important;
     }
     
     .search-clear-btn {
         padding: 6px 15px !important;
         font-size: 12px !important;
+        box-shadow: none !important;
+        background-color: #f44336 !important;
+        color: white !important;
+        border: none !important;
+        border-radius: 5px !important;
+        cursor: pointer !important;
+        transition: all 0.3s ease !important;
+        font-weight: 500 !important;
+    }
+    
+    .search-clear-btn:hover {
+        box-shadow: none !important;
+        background-color: #d32f2f !important;
+        transform: translateY(-1px) !important;
+    }
+    
+    .search-clear-btn:focus {
+        box-shadow: none !important;
+        outline: none !important;
+    }
+    
+    .search-clear-btn:active {
+        box-shadow: none !important;
+        transform: translateY(0) !important;
+        background-color: #c62828 !important;
     }
     
     /* 排序 tab：在左侧，垂直排列，左对齐 */
@@ -237,6 +302,30 @@ function initStyles() {
     .folder-list {
         margin-top: 70px !important;  /* 为搜索栏留出空间 */
         margin-left: 75px !important;  /* 为左侧分页器留出空间 */
+    }
+    
+    /* 预览模式下图片去掉灰色描边 */
+    .image {
+        border: none !important;
+    }
+    
+    /* 图片查看器样式 */
+    .modal-image-container {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: auto;
+    }
+    
+    .modal-image {
+        max-width: 90vw;
+        max-height: 90vh;
+        object-fit: contain;
+        transition: transform 0.1s ease-out;
+        cursor: move;
     }
     `;
     
