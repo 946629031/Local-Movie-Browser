@@ -70,7 +70,7 @@ function openImage(images, index) {
         
         const img = document.createElement('img');
         img.className = 'modal-image';
-        img.style.cssText = 'max-width: 90vw; max-height: 90vh; object-fit: contain; transition: transform 0.1s ease-out; cursor: move;';
+        img.style.cssText = 'width: auto; height: auto; max-width: 90vw; max-height: 90vh; object-fit: contain; transition: transform 0.1s ease-out; cursor: move;';
         
         // 阻止图片点击事件冒泡，避免关闭弹窗
         img.addEventListener('click', (e) => {
@@ -135,12 +135,16 @@ function openImage(images, index) {
     const img = modal.querySelector('.modal-image');
     const imgContainer = modal.querySelector('.modal-image-container');
     
-    // 如果是 gif，默认显示80%视口大小
+    // 如果是 gif，默认显示宽度为视口宽度的80%
     if (isGif) {
         currentScale = 1;
+        img.style.width = '80vw';
+        img.style.height = 'auto';
         img.style.maxWidth = '80vw';
-        img.style.maxHeight = '80vh';
+        img.style.maxHeight = 'none';
     } else {
+        img.style.width = 'auto';
+        img.style.height = 'auto';
         img.style.maxWidth = '90vw';
         img.style.maxHeight = '90vh';
     }
@@ -187,9 +191,13 @@ function showPreviousImage() {
         imgContainer.scrollTop = 0;
         
         if (isGif) {
+            img.style.width = '80vw';
+            img.style.height = 'auto';
             img.style.maxWidth = '80vw';
-            img.style.maxHeight = '80vh';
+            img.style.maxHeight = 'none';
         } else {
+            img.style.width = 'auto';
+            img.style.height = 'auto';
             img.style.maxWidth = '90vw';
             img.style.maxHeight = '90vh';
         }
@@ -223,9 +231,13 @@ function showNextImage() {
         imgContainer.scrollTop = 0;
         
         if (isGif) {
+            img.style.width = '80vw';
+            img.style.height = 'auto';
             img.style.maxWidth = '80vw';
-            img.style.maxHeight = '80vh';
+            img.style.maxHeight = 'none';
         } else {
+            img.style.width = 'auto';
+            img.style.height = 'auto';
             img.style.maxWidth = '90vw';
             img.style.maxHeight = '90vh';
         }
