@@ -180,7 +180,22 @@ const openCountsManager = {
         try {
             if (fs.existsSync(config.dataFiles.openCounts)) {
                 const data = fs.readFileSync(config.dataFiles.openCounts, 'utf-8');
-                openCountsData = JSON.parse(data);
+                const parsedData = JSON.parse(data);
+                // 兼容旧数据格式：如果是数字，转换为新格式
+                openCountsData = {};
+                Object.keys(parsedData).forEach(folderPath => {
+                    const value = parsedData[folderPath];
+                    if (typeof value === 'number') {
+                        // 旧格式：只有数字，转换为新格式
+                        openCountsData[folderPath] = {
+                            count: value,
+                            lastOpenTime: 0 // 旧数据没有时间戳，设为0
+                        };
+                    } else {
+                        // 新格式：对象 {count, lastOpenTime}
+                        openCountsData[folderPath] = value;
+                    }
+                });
             } else {
                 openCountsData = {};
             }
@@ -199,14 +214,32 @@ const openCountsManager = {
     },
     
     getCount(folderPath) {
-        return openCountsData[folderPath] || 0;
+        const data = openCountsData[folderPath];
+        if (!data) return 0;
+        return typeof data === 'number' ? data : data.count || 0;
+    },
+    
+    getLastOpenTime(folderPath) {
+        const data = openCountsData[folderPath];
+        if (!data) return 0;
+        return typeof data === 'number' ? 0 : (data.lastOpenTime || 0);
     },
     
     increment(folderPath) {
         if (!openCountsData[folderPath]) {
-            openCountsData[folderPath] = 0;
+            openCountsData[folderPath] = {
+                count: 0,
+                lastOpenTime: 0
+            };
+        } else if (typeof openCountsData[folderPath] === 'number') {
+            // 兼容旧格式
+            openCountsData[folderPath] = {
+                count: openCountsData[folderPath],
+                lastOpenTime: 0
+            };
         }
-        openCountsData[folderPath]++;
+        openCountsData[folderPath].count++;
+        openCountsData[folderPath].lastOpenTime = Date.now();
         this.save();
     },
     

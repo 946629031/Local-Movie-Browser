@@ -329,6 +329,13 @@ function displayContent() {
                 return dataManager.dislikes.getCount(b) - dataManager.dislikes.getCount(a);
             });
         }
+    } else if (uiComponents.sortMode === 'recent-open') {
+        // 最近打开模式：按最近打开时间从新到旧排序
+        foldersToUse = [...foldersToUse].sort((a, b) => {
+            const timeA = dataManager.openCounts.getLastOpenTime(a);
+            const timeB = dataManager.openCounts.getLastOpenTime(b);
+            return timeB - timeA; // 时间戳大的（更新的）排在前面
+        });
     }
     
     appState.totalPages = Math.ceil(foldersToUse.length / config.pagination.foldersPerPage);

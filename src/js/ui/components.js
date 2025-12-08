@@ -60,7 +60,7 @@ class UIComponents {
     initPagination(onSortChange, onPageChange) {
         if (this.paginationDiv) return;
 
-        // 创建排序切换tab
+        // 创建排序切换tab，添加到顶部容器中
         const sortTabDiv = document.createElement('div');
         sortTabDiv.className = 'sort-tab';
         
@@ -101,6 +101,19 @@ class UIComponents {
         };
         sortTabDiv.appendChild(likesTab);
         
+        const recentOpenTab = document.createElement('button');
+        recentOpenTab.id = 'sort-tab-recent-open';
+        recentOpenTab.innerText = '最近打开';
+        recentOpenTab.className = 'sort-tab-btn';
+        recentOpenTab.onclick = () => {
+            this.sortMode = 'recent-open';
+            this.selectedCollection = null;
+            this.updateSortTab();
+            if (onSortChange) onSortChange();
+        };
+        sortTabDiv.appendChild(recentOpenTab);
+        
+        // 将排序 tab 添加到 body，固定在左侧
         document.body.appendChild(sortTabDiv);
         
         // 创建点赞排序子选项
@@ -130,6 +143,7 @@ class UIComponents {
         };
         likeSortSubTabDiv.appendChild(dislikesSortBtn);
         
+        // 将子排序 tab 添加到 body，固定在左侧
         document.body.appendChild(likeSortSubTabDiv);
 
         this.paginationDiv = document.createElement('div');
@@ -142,28 +156,39 @@ class UIComponents {
         const favoritesTab = document.getElementById('sort-tab-favorites');
         const defaultTab = document.getElementById('sort-tab-default');
         const likesTab = document.getElementById('sort-tab-likes');
+        const recentOpenTab = document.getElementById('sort-tab-recent-open');
         const likeSortSubTab = document.getElementById('like-sort-sub-tab');
         
-        if (favoritesTab && defaultTab && likesTab) {
+        if (favoritesTab && defaultTab && likesTab && recentOpenTab) {
             // 重置所有tab
             favoritesTab.classList.remove('active');
             defaultTab.classList.remove('active');
             likesTab.classList.remove('active');
+            recentOpenTab.classList.remove('active');
             
             if (this.sortMode === 'favorites') {
                 favoritesTab.classList.add('active');
                 if (likeSortSubTab) {
                     likeSortSubTab.style.display = 'none';
+                    likeSortSubTab.classList.remove('flex');
                 }
             } else if (this.sortMode === 'default') {
                 defaultTab.classList.add('active');
                 if (likeSortSubTab) {
                     likeSortSubTab.style.display = 'none';
+                    likeSortSubTab.classList.remove('flex');
+                }
+            } else if (this.sortMode === 'recent-open') {
+                recentOpenTab.classList.add('active');
+                if (likeSortSubTab) {
+                    likeSortSubTab.style.display = 'none';
+                    likeSortSubTab.classList.remove('flex');
                 }
             } else {
                 likesTab.classList.add('active');
                 if (likeSortSubTab) {
                     likeSortSubTab.style.display = 'flex';
+                    likeSortSubTab.classList.add('flex');
                 }
             }
         }
