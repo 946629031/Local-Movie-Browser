@@ -48,16 +48,47 @@ function updateDislikeButton(folderPath) {
     }
 }
 
+// 时间格式化
+function formatDateTime(timestamp) {
+    if (!timestamp) return '';
+    const date = new Date(timestamp);
+    const pad = (n) => String(n).padStart(2, '0');
+    const y = date.getFullYear();
+    const m = pad(date.getMonth() + 1);
+    const d = pad(date.getDate());
+    const hh = pad(date.getHours());
+    const mm = pad(date.getMinutes());
+    return `${y}-${m}-${d} ${hh}:${mm}`;
+}
+
 // 更新打开按钮
 function updateOpenButton(folderPath) {
     const openButton = document.querySelector(`.open-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
     if (openButton) {
         const openCount = dataManager.openCounts.getCount(folderPath);
+        const lastOpenTime = dataManager.openCounts.getLastOpenTime(folderPath);
         const openCountSpan = openButton.querySelector('.open-count');
         if (openCountSpan) {
             openCountSpan.innerText = openCount;
         } else {
             openButton.innerHTML = `打开 <span class="open-count">${openCount}</span>`;
+        }
+
+        // 仅在“最近打开”模式显示最近打开时间
+        if (uiComponents.sortMode === 'recent-open') {
+            let lastOpenSpan = openButton.querySelector('.last-open-time');
+            if (!lastOpenSpan) {
+                lastOpenSpan = document.createElement('span');
+                lastOpenSpan.className = 'last-open-time';
+                openButton.appendChild(lastOpenSpan);
+            }
+            lastOpenSpan.innerText = lastOpenTime ? formatDateTime(lastOpenTime) : '';
+        } else {
+            // 如果不是该模式，移除显示
+            const lastOpenSpan = openButton.querySelector('.last-open-time');
+            if (lastOpenSpan) {
+                lastOpenSpan.remove();
+            }
         }
     }
 }
@@ -104,6 +135,7 @@ function createFolderItem(folder) {
 
     // 打开按钮
     const openCount = dataManager.openCounts.getCount(folder);
+    const lastOpenTime = dataManager.openCounts.getLastOpenTime(folder);
     const openButton = document.createElement('button');
     openButton.innerHTML = `打开 <span class="open-count">${openCount}</span>`;
     openButton.className = 'open-btn';
@@ -113,6 +145,12 @@ function createFolderItem(folder) {
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
     };
+    if (uiComponents.sortMode === 'recent-open') {
+        const lastOpenSpan = document.createElement('span');
+        lastOpenSpan.className = 'last-open-time';
+        lastOpenSpan.innerText = lastOpenTime ? formatDateTime(lastOpenTime) : '';
+        openButton.appendChild(lastOpenSpan);
+    }
     
     // 快捷方式按钮
     const shortcuts = fileSystem.getShortcutsInFolder(folder);

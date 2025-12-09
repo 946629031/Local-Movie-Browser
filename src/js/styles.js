@@ -195,6 +195,13 @@ function initStyles() {
         transform: translateY(0) !important;
         background-color: #c62828 !important;
     }
+
+    /* 最近打开时间显示 */
+    .last-open-time {
+        margin-left: 8px;
+        font-size: 12px;
+        color: #666;
+    }
     
     /* 排序 tab：在左侧，垂直排列，左对齐 */
     .sort-tab {
