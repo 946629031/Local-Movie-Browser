@@ -18,18 +18,22 @@ class UIComponents {
         this.searchKeyword = '';
         this.filteredFolders = [];
         this.selectedCollection = null; // 当前选中的收藏夹
+        this.viewMode = 'grid'; // 新增：'grid' 或 'list'
     }
 
     // 初始化搜索栏
     initSearchBar(onSearch) {
         if (this.searchBar) return;
         
+        const topBar = document.getElementById('topBar');
+        if (!topBar) return;
+
         this.searchBar = document.createElement('div');
-        this.searchBar.className = 'search-bar';
+        this.searchBar.className = 'search-wrapper';
         
         const searchInput = document.createElement('input');
         searchInput.type = 'text';
-        searchInput.placeholder = '搜索文件夹...';
+        searchInput.placeholder = '探索文件夹...';
         searchInput.className = 'search-input';
         searchInput.id = 'searchInput';
         
@@ -42,12 +46,16 @@ class UIComponents {
             }, 300);
         });
         
+        const buttonGroup = document.createElement('div');
+        buttonGroup.style.display = 'flex';
+        buttonGroup.style.gap = '8px';
+        buttonGroup.style.marginLeft = '12px';
+
         const pasteButton = document.createElement('button');
         pasteButton.innerHTML = '📋 粘贴';
-        pasteButton.className = 'search-paste-btn';
+        pasteButton.className = 'action-btn';
         pasteButton.onclick = () => {
             try {
-                // 使用 Electron 的 clipboard API
                 const text = clipboard.readText();
                 if (text) {
                     searchInput.value = text;
@@ -56,24 +64,12 @@ class UIComponents {
                 }
             } catch (err) {
                 console.error('粘贴失败:', err);
-                // 备用方案：尝试使用 Web API
-                if (navigator.clipboard && navigator.clipboard.readText) {
-                    navigator.clipboard.readText().then(text => {
-                        if (text) {
-                            searchInput.value = text;
-                            this.searchKeyword = text;
-                            if (onSearch) onSearch(text);
-                        }
-                    }).catch(err => {
-                        console.error('Web 剪贴板 API 失败:', err);
-                    });
-                }
             }
         };
         
         const clearButton = document.createElement('button');
         clearButton.innerText = '清空';
-        clearButton.className = 'search-clear-btn';
+        clearButton.className = 'action-btn';
         clearButton.onclick = () => {
             searchInput.value = '';
             this.searchKeyword = '';
@@ -82,104 +78,69 @@ class UIComponents {
         };
         
         this.searchBar.appendChild(searchInput);
-        this.searchBar.appendChild(pasteButton);
-        this.searchBar.appendChild(clearButton);
-        document.body.insertBefore(this.searchBar, document.body.firstChild);
+        topBar.appendChild(this.searchBar);
+        buttonGroup.appendChild(pasteButton);
+        buttonGroup.appendChild(clearButton);
+        topBar.appendChild(buttonGroup);
     }
 
     // 初始化分页和排序
     initPagination(onSortChange, onPageChange) {
-        if (this.paginationDiv) return;
+        const sidebar = document.getElementById('sidebar');
+        if (!sidebar) return;
 
-        // 创建排序切换tab，添加到顶部容器中
-        const sortTabDiv = document.createElement('div');
-        sortTabDiv.className = 'sort-tab';
-        
-        // 收藏夹tab（最上面）
-        const favoritesTab = document.createElement('button');
-        favoritesTab.id = 'sort-tab-favorites';
-        favoritesTab.innerText = '收藏夹';
-        favoritesTab.className = 'sort-tab-btn';
-        favoritesTab.onclick = () => {
-            this.sortMode = 'favorites';
-            this.selectedCollection = null;
-            this.updateSortTab();
-            if (onSortChange) onSortChange();
-        };
-        sortTabDiv.appendChild(favoritesTab);
-        
-        const defaultTab = document.createElement('button');
-        defaultTab.id = 'sort-tab-default';
-        defaultTab.innerText = '默认';
-        defaultTab.className = 'sort-tab-btn';
-        defaultTab.onclick = () => {
-            this.sortMode = 'default';
-            this.selectedCollection = null;
-            this.updateSortTab();
-            if (onSortChange) onSortChange();
-        };
-        sortTabDiv.appendChild(defaultTab);
-        
-        const likesTab = document.createElement('button');
-        likesTab.id = 'sort-tab-likes';
-        likesTab.innerText = '按点赞';
-        likesTab.className = 'sort-tab-btn active';
-        likesTab.onclick = () => {
-            this.sortMode = 'likes';
-            this.selectedCollection = null;
-            this.updateSortTab();
-            if (onSortChange) onSortChange();
-        };
-        sortTabDiv.appendChild(likesTab);
-        
-        const recentOpenTab = document.createElement('button');
-        recentOpenTab.id = 'sort-tab-recent-open';
-        recentOpenTab.innerText = '最近打开';
-        recentOpenTab.className = 'sort-tab-btn';
-        recentOpenTab.onclick = () => {
-            this.sortMode = 'recent-open';
-            this.selectedCollection = null;
-            this.updateSortTab();
-            if (onSortChange) onSortChange();
-        };
-        sortTabDiv.appendChild(recentOpenTab);
-        
-        // 将排序 tab 添加到 body，固定在左侧
-        document.body.appendChild(sortTabDiv);
-        
-        // 创建点赞排序子选项
-        const likeSortSubTabDiv = document.createElement('div');
-        likeSortSubTabDiv.id = 'like-sort-sub-tab';
-        likeSortSubTabDiv.className = 'like-sort-sub-tab';
-        
-        const likesSortBtn = document.createElement('button');
-        likesSortBtn.id = 'like-sort-likes';
-        likesSortBtn.innerText = '点赞';
-        likesSortBtn.className = 'like-sort-sub-btn active';
-        likesSortBtn.onclick = () => {
-            this.likeSortMode = 'likes';
-            this.updateLikeSortTab();
-            if (onSortChange) onSortChange();
-        };
-        likeSortSubTabDiv.appendChild(likesSortBtn);
-        
-        const dislikesSortBtn = document.createElement('button');
-        dislikesSortBtn.id = 'like-sort-dislikes';
-        dislikesSortBtn.innerText = '点踩';
-        dislikesSortBtn.className = 'like-sort-sub-btn';
-        dislikesSortBtn.onclick = () => {
-            this.likeSortMode = 'dislikes';
-            this.updateLikeSortTab();
-            if (onSortChange) onSortChange();
-        };
-        likeSortSubTabDiv.appendChild(dislikesSortBtn);
-        
-        // 将子排序 tab 添加到 body，固定在左侧
-        document.body.appendChild(likeSortSubTabDiv);
+        sidebar.innerHTML = ''; // 清空
 
+        const tabs = [
+            { id: 'favorites', text: '⭐ 收藏夹', mode: 'favorites' },
+            { id: 'default', text: '🏠 默认', mode: 'default' },
+            { id: 'likes', text: '👍 按点赞', mode: 'likes' },
+            { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open' }
+        ];
+
+        tabs.forEach(tab => {
+            const btn = document.createElement('button');
+            btn.id = `sort-tab-${tab.id}`;
+            btn.innerText = tab.text;
+            btn.className = `nav-item ${this.sortMode === tab.mode ? 'active' : ''}`;
+            btn.onclick = () => {
+                this.sortMode = tab.mode;
+                this.selectedCollection = null;
+                this.updateSortTab();
+                if (onSortChange) onSortChange();
+            };
+            sidebar.appendChild(btn);
+        });
+
+        // 视图切换器
+        const toggleContainer = document.createElement('div');
+        toggleContainer.className = 'view-toggle-container';
+        toggleContainer.innerHTML = `
+            <div class="view-toggle-label">布局视图</div>
+            <div class="toggle-group">
+                <button id="view-grid" class="toggle-btn ${this.viewMode === 'grid' ? 'active' : ''}">网格</button>
+                <button id="view-list" class="toggle-btn ${this.viewMode === 'list' ? 'active' : ''}">列表</button>
+            </div>
+        `;
+        sidebar.appendChild(toggleContainer);
+
+        toggleContainer.querySelector('#view-grid').onclick = () => {
+            this.viewMode = 'grid';
+            this.updateViewToggle();
+            if (onSortChange) onSortChange();
+        };
+        toggleContainer.querySelector('#view-list').onclick = () => {
+            this.viewMode = 'list';
+            this.updateViewToggle();
+            if (onSortChange) onSortChange();
+        };
+        
+        // 分页容器移动到侧边栏底部
         this.paginationDiv = document.createElement('div');
-        this.paginationDiv.className = 'pagination';
-        document.body.appendChild(this.paginationDiv);
+        this.paginationDiv.className = 'pagination-sidebar';
+        this.paginationDiv.style.marginTop = 'auto';
+        this.paginationDiv.style.paddingTop = '20px';
+        sidebar.appendChild(this.paginationDiv);
     }
 
     // 更新排序tab状态
@@ -238,6 +199,16 @@ class UIComponents {
                 likesSortBtn.classList.remove('active');
                 dislikesSortBtn.classList.add('active');
             }
+        }
+    }
+
+    // 更新视图切换按钮状态
+    updateViewToggle() {
+        const gridBtn = document.getElementById('view-grid');
+        const listBtn = document.getElementById('view-list');
+        if (gridBtn && listBtn) {
+            gridBtn.classList.toggle('active', this.viewMode === 'grid');
+            listBtn.classList.toggle('active', this.viewMode === 'list');
         }
     }
 

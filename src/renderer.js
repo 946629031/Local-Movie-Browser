@@ -24,27 +24,24 @@ class AppState {
 
 const appState = new AppState();
 
-// 初始化样式
-styles.initStyles();
-
 // 初始化数据
 dataManager.initAllData();
 
 // 更新点赞按钮
 function updateLikeButton(folderPath) {
-    const likeButton = document.querySelector(`.like-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+    const likeButton = document.querySelector(`.action-btn.like[data-folder-path="${CSS.escape(folderPath)}"]`);
     if (likeButton) {
         const likeCount = dataManager.likes.getCount(folderPath);
-        likeButton.innerHTML = `👍 ${likeCount}`;
+        likeButton.innerHTML = `👍 <span>${likeCount}</span>`;
     }
 }
 
 // 更新点踩按钮
 function updateDislikeButton(folderPath) {
-    const dislikeButton = document.querySelector(`.dislike-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+    const dislikeButton = document.querySelector(`.action-btn.dislike[data-folder-path="${CSS.escape(folderPath)}"]`);
     if (dislikeButton) {
         const dislikeCount = dataManager.dislikes.getCount(folderPath);
-        dislikeButton.innerHTML = `<span class="dislike-icon">👎</span> ${dislikeCount}`;
+        dislikeButton.innerHTML = `👎 <span>${dislikeCount}</span>`;
     }
 }
 
@@ -52,13 +49,10 @@ function updateDislikeButton(folderPath) {
 function formatDateTime(timestamp) {
     if (!timestamp) return '';
     const date = new Date(timestamp);
-    const pad = (n) => String(n).padStart(2, '0');
     const y = date.getFullYear();
-    const m = pad(date.getMonth() + 1);
-    const d = pad(date.getDate());
-    const hh = pad(date.getHours());
-    const mm = pad(date.getMinutes());
-    return `${y}-${m}-${d} ${hh}:${mm}`;
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 
 // 更新打开按钮
@@ -66,249 +60,140 @@ function updateOpenButton(folderPath) {
     const openButton = document.querySelector(`.open-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
     if (openButton) {
         const openCount = dataManager.openCounts.getCount(folderPath);
-        const lastOpenTime = dataManager.openCounts.getLastOpenTime(folderPath);
-        const openCountSpan = openButton.querySelector('.open-count');
-        if (openCountSpan) {
-            openCountSpan.innerText = openCount;
-        } else {
-            openButton.innerHTML = `打开 <span class="open-count">${openCount}</span>`;
-        }
-
-        // 仅在“最近打开”模式显示最近打开时间
-        if (uiComponents.sortMode === 'recent-open') {
-            let lastOpenSpan = openButton.querySelector('.last-open-time');
-            if (!lastOpenSpan) {
-                lastOpenSpan = document.createElement('span');
-                lastOpenSpan.className = 'last-open-time';
-                openButton.appendChild(lastOpenSpan);
-            }
-            lastOpenSpan.innerText = lastOpenTime ? formatDateTime(lastOpenTime) : '';
-        } else {
-            // 如果不是该模式，移除显示
-            const lastOpenSpan = openButton.querySelector('.last-open-time');
-            if (lastOpenSpan) {
-                lastOpenSpan.remove();
-            }
-        }
+        const countSpan = openButton.querySelector('span');
+        if (countSpan) countSpan.innerText = openCount;
     }
 }
 
 // 点赞文件夹
 function likeFolder(folderPath, event) {
-    if (event) {
-        event.stopPropagation();
-    }
+    if (event) event.stopPropagation();
     dataManager.likes.increment(folderPath);
     updateLikeButton(folderPath);
 }
 
 // 点踩文件夹
 function dislikeFolder(folderPath, event) {
-    if (event) {
-        event.stopPropagation();
-    }
+    if (event) event.stopPropagation();
     dataManager.dislikes.increment(folderPath);
     updateDislikeButton(folderPath);
 }
 
-// 创建文件夹项
+// 创建文件夹项 (兼容网格与列表)
 function createFolderItem(folder) {
-    const folderDiv = document.createElement('div');
-    folderDiv.className = 'folder';
+    const isList = uiComponents.viewMode === 'list';
+    const card = document.createElement('div');
+    card.className = isList ? 'folder-card list-view glass' : 'folder-card glass';
     
     const folderName = path.basename(folder);
-    const folderTitle = document.createElement('h3');
-    folderTitle.innerText = folderName;
-
-    // 创建时间
     const creationTime = fileSystem.getFolderCreationTime(folder);
-    const timeSpan = document.createElement('span');
-    timeSpan.className = 'folder-time';
-    timeSpan.innerText = creationTime;
-    
-    // 文件夹大小
     const folderSize = fileSystem.getFolderSize(folder);
     const formattedSize = fileSystem.formatFileSize(folderSize);
-    const sizeSpan = document.createElement('span');
-    sizeSpan.className = 'folder-size';
-    sizeSpan.innerText = formattedSize;
-
-    // 打开按钮
     const openCount = dataManager.openCounts.getCount(folder);
-    const lastOpenTime = dataManager.openCounts.getLastOpenTime(folder);
-    const openButton = document.createElement('button');
-    openButton.innerHTML = `打开 <span class="open-count">${openCount}</span>`;
-    openButton.className = 'open-btn';
-    openButton.setAttribute('data-folder-path', folder);
-    openButton.onclick = () => {
+
+    // 卡片头部
+    const header = document.createElement('div');
+    header.className = 'card-header';
+    header.innerHTML = `
+        <div class="card-title" title="${folderName}">${folderName}</div>
+        <div class="card-meta">
+            <span class="badge">${formattedSize}</span>
+            <span class="badge">${creationTime}</span>
+        </div>
+    `;
+    card.appendChild(header);
+
+    // 图片和视频
+    const { videos, images } = fileSystem.getFilesInFolder(folder);
+    
+    // 图片渲染区域
+    if (images.length > 0) {
+        const previewContainer = document.createElement('div');
+        previewContainer.className = 'image-preview-container';
+        
+        // 网格模式只显示前 3 张，列表模式显示所有
+        const imagesToShow = isList ? images : images.slice(0, 3);
+        
+        imagesToShow.forEach((image, index) => {
+            const imgElement = document.createElement('img');
+            imgElement.src = `file:///${image.replace(/\\/g, '/')}`;
+            imgElement.className = 'preview-thumb';
+            imgElement.onclick = () => imageViewer.openImage(images, index);
+            previewContainer.appendChild(imgElement);
+        });
+        card.appendChild(previewContainer);
+    }
+
+    // 列表模式下的视频列表改进展示
+    if (videos.length > 0) {
+        const videoList = document.createElement('div');
+        videoList.style.padding = '0 20px 15px';
+        videoList.style.fontSize = '0.8rem';
+        videoList.style.color = 'var(--text-secondary)';
+        videoList.innerHTML = `<div style="margin-bottom:5px; font-weight:600;">🎬 视频 (${videos.length}):</div>`;
+        
+        const videosToShow = isList ? videos : videos.slice(0, 2);
+        videosToShow.forEach(v => {
+            const vName = path.basename(v);
+            videoList.innerHTML += `<div style="margin-bottom:2px; display:flex; align-items:center; gap:8px;">
+                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;" title="${vName}">• ${vName}</span>
+                <button class="action-btn" style="padding:2px 8px; font-size:11px;" onclick="window.openVideo('${v.replace(/'/g, "\\'")}')">播放</button>
+            </div>`;
+        });
+        card.appendChild(videoList);
+    }
+
+    // 卡片底部操作栏
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    
+    // 打开按钮
+    const openBtn = document.createElement('button');
+    openBtn.className = 'action-btn primary open-btn';
+    openBtn.setAttribute('data-folder-path', folder);
+    openBtn.innerHTML = `📂 打开 <span>${openCount}</span>`;
+    openBtn.onclick = () => {
         dataManager.openCounts.increment(folder);
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
     };
-    if (uiComponents.sortMode === 'recent-open') {
-        const lastOpenSpan = document.createElement('span');
-        lastOpenSpan.className = 'last-open-time';
-        lastOpenSpan.innerText = lastOpenTime ? formatDateTime(lastOpenTime) : '';
-        openButton.appendChild(lastOpenSpan);
-    }
-    
-    // 快捷方式按钮
-    const shortcuts = fileSystem.getShortcutsInFolder(folder);
-    let shortcutButton = null;
-    if (shortcuts.length > 0) {
-        const shortcut = shortcuts[0];
-        const name = fileSystem.truncateText(shortcut.name, 100);
-        shortcutButton = document.createElement('button');
-        shortcutButton.innerHTML = '🔗';
-        shortcutButton.className = 'shortcut-btn';
-        shortcutButton.title = '快捷方式';
-        shortcutButton.setAttribute('data-shortcut-name', name);
-        
-        fileSystem.getShortcutTarget(shortcut.path).then(target => {
-            const targetPath = target ? fileSystem.truncateText(target, 100) : '无法读取目标路径';
-            shortcutButton.setAttribute('data-shortcut-target', targetPath);
-            shortcutTooltip.createShortcutTooltip(shortcutButton, name, targetPath);
-        }).catch(() => {
-            const targetPath = '无法读取目标路径';
-            shortcutButton.setAttribute('data-shortcut-target', targetPath);
-            shortcutTooltip.createShortcutTooltip(shortcutButton, name, targetPath);
-        });
-    }
-    
-    // 点赞按钮
-    const likeButton = document.createElement('button');
-    const likeCount = dataManager.likes.getCount(folder);
-    likeButton.innerHTML = `👍 ${likeCount}`;
-    likeButton.className = 'like-btn';
-    likeButton.title = '点赞';
-    likeButton.setAttribute('data-folder-path', folder);
-    likeButton.onclick = (e) => {
-        likeFolder(folder, e);
-    };
-    
-    // 点踩按钮
-    const dislikeButton = document.createElement('button');
-    const dislikeCount = dataManager.dislikes.getCount(folder);
-    dislikeButton.innerHTML = `<span class="dislike-icon">👎</span> ${dislikeCount}`;
-    dislikeButton.className = 'dislike-btn';
-    dislikeButton.title = '点踩';
-    dislikeButton.setAttribute('data-folder-path', folder);
-    dislikeButton.onclick = (e) => {
-        dislikeFolder(folder, e);
-    };
-    
-    // 收藏按钮
-    const favoriteButton = document.createElement('button');
+
+    // 右侧按钮组
+    const rightGroup = document.createElement('div');
+    rightGroup.style.display = 'flex';
+    rightGroup.style.gap = '8px';
+
+    const likeBtn = document.createElement('button');
+    likeBtn.className = 'action-btn like';
+    likeBtn.setAttribute('data-folder-path', folder);
+    likeBtn.innerHTML = `👍 <span>${dataManager.likes.getCount(folder)}</span>`;
+    likeBtn.onclick = (e) => likeFolder(folder, e);
+
+    const dislikeBtn = document.createElement('button');
+    dislikeBtn.className = 'action-btn dislike';
+    dislikeBtn.setAttribute('data-folder-path', folder);
+    dislikeBtn.innerHTML = `👎 <span>${dataManager.dislikes.getCount(folder)}</span>`;
+    dislikeBtn.onclick = (e) => dislikeFolder(folder, e);
+
     const isFav = dataManager.favorites.isFavorite(folder);
-    favoriteButton.innerHTML = isFav ? '⭐' : '☆';
-    favoriteButton.className = isFav ? 'favorite-btn favorited' : 'favorite-btn';
-    favoriteButton.title = isFav ? '已收藏' : '收藏';
-    favoriteButton.setAttribute('data-folder-path', folder);
-    favoriteButton.onclick = (e) => {
+    const favBtn = document.createElement('button');
+    favBtn.className = `action-btn favorite ${isFav ? 'active' : ''}`;
+    favBtn.setAttribute('data-folder-path', folder);
+    favBtn.innerHTML = isFav ? '⭐' : '☆';
+    favBtn.onclick = (e) => {
         e.stopPropagation();
-        uiComponents.handleFavoriteClick(folder, favoriteButton);
+        uiComponents.handleFavoriteClick(folder, favBtn);
     };
-    
-    // 分类图标
-    const collections = dataManager.favorites.getCollections(folder);
-    let categoryIcon = null;
-    config.fixedCollections.forEach(fixed => {
-        if (collections.includes(fixed.name)) {
-            categoryIcon = document.createElement('span');
-            categoryIcon.className = `category-icon ${fixed.class}`;
-            categoryIcon.innerHTML = `<span class="category-icon-symbol">${fixed.icon}</span><span class="category-icon-text">${fixed.text}</span>`;
-            categoryIcon.title = fixed.name;
-            categoryIcon.style.cursor = 'pointer';
-            categoryIcon.onclick = (e) => {
-                e.stopPropagation();
-                favoriteDialog.showFavoriteDialog(folder, () => {
-                    uiComponents.updateFavoriteButton(folder);
-                    displayContent();
-                });
-            };
-        }
-    });
-    
-    // 标题行
-    const titleDiv = document.createElement('div');
-    titleDiv.className = 'folder-title';
-    titleDiv.appendChild(folderTitle);
-    if (shortcutButton) {
-        titleDiv.appendChild(shortcutButton);
-    }
-    if (creationTime) {
-        titleDiv.appendChild(timeSpan);
-    }
-    titleDiv.appendChild(sizeSpan);
-    titleDiv.appendChild(openButton);
-    titleDiv.appendChild(likeButton);
-    titleDiv.appendChild(dislikeButton);
-    titleDiv.appendChild(favoriteButton);
-    if (categoryIcon) {
-        titleDiv.appendChild(categoryIcon);
-    }
 
-    folderDiv.appendChild(titleDiv);
-    
-    // 收藏夹标签
-    if (collections.length > 0) {
-        const tagsContainer = document.createElement('div');
-        tagsContainer.className = 'folder-tags';
-        
-        collections.forEach(collection => {
-            const tag = document.createElement('span');
-            tag.className = 'folder-tag';
-            tag.innerText = collection;
-            tag.onclick = (e) => {
-                e.stopPropagation();
-                favoriteDialog.showFavoriteDialog(folder, () => {
-                    uiComponents.updateFavoriteButton(folder);
-                    displayContent();
-                });
-            };
-            tagsContainer.appendChild(tag);
-        });
-        
-        folderDiv.appendChild(tagsContainer);
-    }
+    rightGroup.appendChild(likeBtn);
+    rightGroup.appendChild(dislikeBtn);
+    rightGroup.appendChild(favBtn);
 
-    // 图片和视频
-    const { videos, images } = fileSystem.getFilesInFolder(folder);
+    actions.appendChild(openBtn);
+    actions.appendChild(rightGroup);
+    card.appendChild(actions);
 
-    if (images.length > 0) {
-        const imagesContainer = document.createElement('div');
-        imagesContainer.className = 'images-container';
-        
-        images.forEach((image, index) => {
-            const imgElement = document.createElement('img');
-            const imagePath = image.replace(/\\/g, '/');
-            imgElement.src = `file:///${imagePath}`;
-            imgElement.className = 'image';
-            imgElement.onclick = () => imageViewer.openImage(images, index);
-            imgElement.onerror = function() {
-                this.src = image;
-            };
-            imagesContainer.appendChild(imgElement);
-        });
-        
-        folderDiv.appendChild(imagesContainer);
-    }
-
-    if (videos.length > 0) {
-        const videoPathList = document.createElement('div');
-        videoPathList.className = 'video-paths';
-        videoPathList.innerHTML = `<strong>Videos in ${folderName}:</strong><br>`;
-        
-        videos.forEach(video => {
-            const videoLink = document.createElement('p');
-            videoLink.innerHTML = `${video} <button class="open-video-btn" onclick="window.openVideo('${video.replace(/'/g, "\\'")}')">打开</button>`;
-            videoPathList.appendChild(videoLink);
-        });
-        
-        folderDiv.appendChild(videoPathList);
-    }
-
-    return folderDiv;
+    return card;
 }
 
 // 显示内容
@@ -319,7 +204,6 @@ function displayContent() {
         appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
         fileSystem.saveFoldersToFile(appState.allFolders);
         uiComponents.initSearchBar((keyword) => {
-            // 搜索时切换到默认分类
             if (keyword && keyword.trim() !== '') {
                 uiComponents.sortMode = 'default';
                 uiComponents.selectedCollection = null;
@@ -335,15 +219,12 @@ function displayContent() {
             appState.currentPage = page;
             displayContent();
         });
-        uiComponents.updateSortTab();
-        uiComponents.updateLikeSortTab();
     }
 
     let foldersToUse = (uiComponents.searchKeyword && uiComponents.searchKeyword.trim() !== '') 
         ? uiComponents.searchFolders(appState.allFolders, uiComponents.searchKeyword)
         : appState.allFolders;
     
-    // 如果是收藏夹模式，过滤出属于该收藏夹的文件夹
     if (uiComponents.sortMode === 'favorites' && uiComponents.selectedCollection) {
         foldersToUse = foldersToUse.filter(folder => {
             const collections = dataManager.favorites.getCollections(folder);
@@ -351,38 +232,20 @@ function displayContent() {
         });
     }
     
-    // 排序
     if (uiComponents.sortMode === 'favorites' && uiComponents.selectedCollection) {
-        // 收藏夹模式：按点赞数从多到少排序
-        foldersToUse = [...foldersToUse].sort((a, b) => {
-            return dataManager.likes.getCount(b) - dataManager.likes.getCount(a);
-        });
+        foldersToUse = [...foldersToUse].sort((a, b) => dataManager.likes.getCount(b) - dataManager.likes.getCount(a));
     } else if (uiComponents.sortMode === 'likes') {
         if (uiComponents.likeSortMode === 'likes') {
-            foldersToUse = [...foldersToUse].sort((a, b) => {
-                return dataManager.likes.getCount(b) - dataManager.likes.getCount(a);
-            });
-        } else if (uiComponents.likeSortMode === 'dislikes') {
-            foldersToUse = [...foldersToUse].sort((a, b) => {
-                return dataManager.dislikes.getCount(b) - dataManager.dislikes.getCount(a);
-            });
+            foldersToUse = [...foldersToUse].sort((a, b) => dataManager.likes.getCount(b) - dataManager.likes.getCount(a));
+        } else {
+            foldersToUse = [...foldersToUse].sort((a, b) => dataManager.dislikes.getCount(b) - dataManager.dislikes.getCount(a));
         }
     } else if (uiComponents.sortMode === 'recent-open') {
-        // 最近打开模式：按最近打开时间从新到旧排序
-        foldersToUse = [...foldersToUse].sort((a, b) => {
-            const timeA = dataManager.openCounts.getLastOpenTime(a);
-            const timeB = dataManager.openCounts.getLastOpenTime(b);
-            return timeB - timeA; // 时间戳大的（更新的）排在前面
-        });
+        foldersToUse = [...foldersToUse].sort((a, b) => dataManager.openCounts.getLastOpenTime(b) - dataManager.openCounts.getLastOpenTime(a));
     }
     
     appState.totalPages = Math.ceil(foldersToUse.length / config.pagination.foldersPerPage);
-    
-    if (appState.currentPage >= appState.totalPages && appState.totalPages > 0) {
-        appState.currentPage = appState.totalPages - 1;
-    } else if (appState.totalPages === 0) {
-        appState.currentPage = 0;
-    }
+    if (appState.currentPage >= appState.totalPages && appState.totalPages > 0) appState.currentPage = appState.totalPages - 1;
     
     const foldersToDisplay = foldersToUse.slice(
         appState.currentPage * config.pagination.foldersPerPage,
@@ -390,15 +253,14 @@ function displayContent() {
     );
 
     contentDiv.innerHTML = '';
-
-    const folderListDiv = document.createElement('div');
-    folderListDiv.className = 'folder-list';
+    const container = document.createElement('div');
+    container.className = uiComponents.viewMode === 'grid' ? 'folder-grid' : 'folder-grid list-view';
 
     foldersToDisplay.forEach(folder => {
-        folderListDiv.appendChild(createFolderItem(folder));
+        container.appendChild(createFolderItem(folder));
     });
 
-    contentDiv.appendChild(folderListDiv);
+    contentDiv.appendChild(container);
 
     uiComponents.updatePagination(appState.currentPage, appState.totalPages, (page) => {
         appState.currentPage = page;
@@ -409,11 +271,6 @@ function displayContent() {
     });
     
     uiComponents.updateSortTab();
-    uiComponents.updateLikeSortTab();
-
-    initScrollToNextButton();
-    initScrollToTopButton();
-
     window.scrollTo(0, 0);
 }
 
