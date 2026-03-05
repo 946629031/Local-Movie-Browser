@@ -518,7 +518,7 @@ function displayShuffleMode() {
         interestBtn.onclick = (e) => {
             e.stopPropagation();
             dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
-            shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
+            // 只刷新当前视图以显示新生成的兴趣标签，不修改索引
             displayShuffleMode();
         };
 
