@@ -106,15 +106,14 @@ function createFolderItem(folder) {
     // 图片和视频
     const { videos, images } = fileSystem.getFilesInFolder(folder);
     
-    // 图片渲染区域
+    // 图片单元格
+    const previewContainer = document.createElement('div');
     if (images.length > 0) {
-        const previewContainer = document.createElement('div');
-        previewContainer.className = 'image-preview-container';
+        previewContainer.className = 'image-preview-container collapsed'; // 默认折叠展示约2行
         
-        // 网格模式显示前 12 张，列表模式显示所有
-        const imagesToShow = isList ? images : images.slice(0, 12);
-        
-        imagesToShow.forEach((image, index) => {
+        // 我们渲染稍多一些（例如50张），由 CSS 控制容器高度
+        // 如果高度超过限制，CSS 的 max-height 和 overflow: hidden 会确保只看到整齐的行
+        images.slice(0, 50).forEach((image, index) => {
             const imgElement = document.createElement('img');
             imgElement.src = `file:///${image.replace(/\\/g, '/')}`;
             imgElement.className = 'preview-thumb';
@@ -124,7 +123,7 @@ function createFolderItem(folder) {
         card.appendChild(previewContainer);
     }
 
-    // 列表模式下的视频列表改进展示
+    // 列表模式下的视频列表改进展示 (保持原样)
     if (videos.length > 0) {
         const videoList = document.createElement('div');
         videoList.style.padding = '0 20px 15px';
@@ -133,12 +132,45 @@ function createFolderItem(folder) {
         videoList.innerHTML = `<div style="margin-bottom:5px; font-weight:600;">🎬 视频 (${videos.length}):</div>`;
         
         const videosToShow = isList ? videos : videos.slice(0, 2);
-        videosToShow.forEach(v => {
+        videosToShow.forEach((v, vIndex) => {
             const vName = path.basename(v);
-            videoList.innerHTML += `<div style="margin-bottom:2px; display:flex; align-items:center; gap:8px;">
-                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;" title="${vName}">• ${vName}</span>
-                <button class="action-btn" style="padding:2px 8px; font-size:11px;" onclick="window.openVideo('${v.replace(/'/g, "\\'")}')">播放</button>
-            </div>`;
+            const videoItem = document.createElement('div');
+            videoItem.style.cssText = 'margin-bottom:2px; display:flex; align-items:center; gap:8px;';
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.style.cssText = 'white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;';
+            nameSpan.title = vName;
+            nameSpan.textContent = `• ${vName}`;
+            videoItem.appendChild(nameSpan);
+
+            // 当图片较多时，在第一个视频的播放按钮左边显示“展开”
+            if (vIndex === 0 && images.length > 8) {
+                const expandBtn = document.createElement('button');
+                expandBtn.className = 'action-btn';
+                expandBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
+                expandBtn.innerHTML = '🔽 展开图库';
+                expandBtn.onclick = () => {
+                    const isCollapsed = previewContainer.classList.toggle('collapsed');
+                    expandBtn.innerHTML = isCollapsed ? '🔽 展开图库' : '🔼 收起图库';
+                    
+                    // 当点击收起时，丝滑滚动回到卡片头部
+                    if (isCollapsed) {
+                        setTimeout(() => {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 50); // 给个微小的延迟，让高度变换更自然
+                    }
+                };
+                videoItem.appendChild(expandBtn);
+            }
+
+            const playBtn = document.createElement('button');
+            playBtn.className = 'action-btn';
+            playBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
+            playBtn.textContent = '播放';
+            playBtn.onclick = () => window.openVideo(v);
+            videoItem.appendChild(playBtn);
+
+            videoList.appendChild(videoItem);
         });
         card.appendChild(videoList);
     }
@@ -147,6 +179,12 @@ function createFolderItem(folder) {
     const actions = document.createElement('div');
     actions.className = 'card-actions';
     
+    // 左侧按钮组 (包含打开和展开)
+    const leftGroup = document.createElement('div');
+    leftGroup.style.display = 'flex';
+    leftGroup.style.gap = '8px';
+
+
     // 打开按钮
     const openBtn = document.createElement('button');
     openBtn.className = 'action-btn primary open-btn';
@@ -157,8 +195,9 @@ function createFolderItem(folder) {
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
     };
-
-    // 右侧按钮组
+    leftGroup.appendChild(openBtn);
+    
+    // 右侧按钮组 (点赞、踩、收藏)
     const rightGroup = document.createElement('div');
     rightGroup.style.display = 'flex';
     rightGroup.style.gap = '8px';
@@ -189,7 +228,7 @@ function createFolderItem(folder) {
     rightGroup.appendChild(dislikeBtn);
     rightGroup.appendChild(favBtn);
 
-    actions.appendChild(openBtn);
+    actions.appendChild(leftGroup);
     actions.appendChild(rightGroup);
     card.appendChild(actions);
 

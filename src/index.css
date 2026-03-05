@@ -212,6 +212,7 @@ body {
     position: relative;
     display: flex;
     flex-direction: column;
+    scroll-margin-top: 100px; /* 预留顶部栏 70px + 一点间距 */
 }
 
 .folder-card:hover {
@@ -252,25 +253,26 @@ body {
     padding: 0 20px 20px;
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
+    transition: max-height 0.4s ease;
+    overflow: hidden;
+}
+
+.image-preview-container.collapsed {
+    max-height: 580px; /* 约展示两行高度 (280*2 + gap) */
 }
 
 .preview-thumb {
     flex-grow: 1;
-    height: 280px; /* 调高基础高度 */
+    height: 280px;
     width: auto;
-    min-width: 300px; /* 最小宽度限制为 300px */
+    min-width: 300px;
     max-width: 100%;
+    max-height: 500px; /* 防止最后一行仅有一两张图时被拉得太高 */
     border-radius: 12px;
     object-fit: cover;
     cursor: pointer;
     transition: var(--transition-fast);
-}
-
-/* 占位符防止最后一行过度拉伸 */
-.image-preview-container::after {
-    content: "";
-    flex-grow: 1000;
 }
 
 .preview-thumb:hover {
