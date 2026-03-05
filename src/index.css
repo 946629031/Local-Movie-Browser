@@ -495,7 +495,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    z-index: 9999;
+    z-index: 20000; /* 提升层级，确保在一切弹窗之上 */
 }
 
 .modal-image-container {
@@ -520,7 +520,7 @@ body {
     position: absolute;
     top: 20px;
     right: 20px;
-    z-index: 10001;
+    z-index: 20001;
     background: rgba(255, 255, 255, 0.1);
     color: white;
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -533,7 +533,7 @@ body {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    z-index: 10001;
+    z-index: 20001;
     background: rgba(255, 255, 255, 0.05);
     color: white;
     border: none;
@@ -565,7 +565,7 @@ body {
     padding: 6px 16px;
     border-radius: 20px;
     font-size: 14px;
-    z-index: 10001;
+    z-index: 20001;
     border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
