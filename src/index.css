@@ -407,6 +407,28 @@ body {
     transform: scale(1.05);
 }
 
+.action-btn.favorite {
+    color: var(--text-muted);
+}
+
+.action-btn.favorite:hover {
+    color: var(--accent-emerald);
+    border-color: var(--accent-emerald);
+    background: rgba(0, 245, 212, 0.05);
+}
+
+.action-btn.favorite.active {
+    color: #ffcc00; /* 金黄色 */
+    border-color: rgba(255, 204, 0, 0.3);
+    background: rgba(255, 204, 0, 0.1);
+    text-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+}
+
+.action-btn.favorite.active:hover {
+    background: rgba(255, 204, 0, 0.2);
+    border-color: #ffcc00;
+}
+
 /* 分页器布局优化 */
 /* 分页器布局恢复：垂直排列 */
 .pagination-sidebar {
