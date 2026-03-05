@@ -14,7 +14,8 @@ module.exports = {
         favorites: path.join(__dirname, '../favorites.json'),
         likes: path.join(__dirname, '../likes.json'),
         dislikes: path.join(__dirname, '../dislikes.json'),
-        openCounts: path.join(__dirname, '../openCounts.json')
+        openCounts: path.join(__dirname, '../openCounts.json'),
+        localMetadataFile: '.movie_data.json' // 每个文件夹下的本地数据文件
     },
     
     // 分页配置

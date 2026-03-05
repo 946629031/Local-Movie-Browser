@@ -1,259 +1,180 @@
 const fs = require('fs');
+const path = require('path');
 const config = require('./config');
 
-// 数据存储
-let favoritesData = {};
-let likesData = {};
-let dislikesData = {};
-let openCountsData = {};
+// 内部辅助函数：读取文件夹下的本地元数据
+function getLocalMetadata(folderPath) {
+    const metaPath = path.join(folderPath, config.dataFiles.localMetadataFile);
+    try {
+        if (fs.existsSync(metaPath)) {
+            const data = fs.readFileSync(metaPath, 'utf-8');
+            return JSON.parse(data);
+        }
+    } catch (e) {
+        console.error(`读取本地数据失败 [${folderPath}]:`, e);
+    }
+    return {};
+}
+
+// 内部辅助函数：保存元数据到本地
+function saveLocalMetadata(folderPath, data) {
+    const metaPath = path.join(folderPath, config.dataFiles.localMetadataFile);
+    try {
+        // 合并现有数据，防止覆盖其他模块的数据
+        const existing = getLocalMetadata(folderPath);
+        const merged = { ...existing, ...data };
+        fs.writeFileSync(metaPath, JSON.stringify(merged, null, 2), 'utf-8');
+        return true;
+    } catch (e) {
+        console.error(`保存本地数据失败 [${folderPath}]:`, e);
+        return false;
+    }
+}
 
 // 收藏数据管理
 const favoritesManager = {
-    load() {
-        try {
-            if (fs.existsSync(config.dataFiles.favorites)) {
-                const data = fs.readFileSync(config.dataFiles.favorites, 'utf-8');
-                favoritesData = JSON.parse(data);
-            } else {
-                favoritesData = {};
-            }
-        } catch (error) {
-            console.error('加载收藏数据失败:', error);
-            favoritesData = {};
-        }
-    },
-    
-    save() {
-        try {
-            fs.writeFileSync(config.dataFiles.favorites, JSON.stringify(favoritesData, null, 2), 'utf-8');
-        } catch (error) {
-            console.error('保存收藏数据失败:', error);
-        }
-    },
-    
     isFavorite(folderPath) {
-        return favoritesData[folderPath] && favoritesData[folderPath].length > 0;
+        const meta = getLocalMetadata(folderPath);
+        return meta.favorites && meta.favorites.length > 0;
     },
     
     getCollections(folderPath) {
-        return favoritesData[folderPath] || [];
+        const meta = getLocalMetadata(folderPath);
+        return meta.favorites || [];
     },
     
     add(folderPath, collectionName) {
-        if (!favoritesData[folderPath]) {
-            favoritesData[folderPath] = [];
-        }
-        if (!favoritesData[folderPath].includes(collectionName)) {
-            favoritesData[folderPath].push(collectionName);
-            this.save();
+        const meta = getLocalMetadata(folderPath);
+        const favs = meta.favorites || [];
+        if (!favs.includes(collectionName)) {
+            favs.push(collectionName);
+            saveLocalMetadata(folderPath, { favorites: favs });
         }
     },
     
     remove(folderPath, collectionName) {
-        if (favoritesData[folderPath]) {
-            favoritesData[folderPath] = favoritesData[folderPath].filter(c => c !== collectionName);
-            if (favoritesData[folderPath].length === 0) {
-                delete favoritesData[folderPath];
-            }
-            this.save();
-        }
+        const meta = getLocalMetadata(folderPath);
+        let favs = meta.favorites || [];
+        favs = favs.filter(c => c !== collectionName);
+        saveLocalMetadata(folderPath, { favorites: favs });
     },
     
+    // 注意：获取“所有”收藏夹由于去中心化变得耗时，这里可以考虑在扫描时建立缓存
+    // 暂时采用空数组，后续由 renderer 在显示时动态统计或由扫描器维护
     getAllCollections() {
-        const collections = new Set();
-        Object.values(favoritesData).forEach(collectionsList => {
-            collectionsList.forEach(c => collections.add(c));
-        });
-        return Array.from(collections).sort();
+        return config.fixedCollections.map(c => c.name); 
     },
     
     getCollectionCount(collectionName) {
-        let count = 0;
-        Object.values(favoritesData).forEach(collectionsList => {
-            if (collectionsList.includes(collectionName)) {
-                count++;
-            }
-        });
-        return count;
-    },
-    
-    getData() {
-        return favoritesData;
+        return 0; // 同上，需要全局索引
     }
 };
 
 // 点赞数据管理
 const likesManager = {
-    load() {
-        try {
-            if (fs.existsSync(config.dataFiles.likes)) {
-                const data = fs.readFileSync(config.dataFiles.likes, 'utf-8');
-                likesData = JSON.parse(data);
-            } else {
-                likesData = {};
-            }
-        } catch (error) {
-            console.error('加载点赞数据失败:', error);
-            likesData = {};
-        }
-    },
-    
-    save() {
-        try {
-            const sortedEntries = Object.entries(likesData).sort((a, b) => b[1] - a[1]);
-            const sortedData = {};
-            sortedEntries.forEach(([key, value]) => {
-                sortedData[key] = value;
-            });
-            fs.writeFileSync(config.dataFiles.likes, JSON.stringify(sortedData, null, 2), 'utf-8');
-        } catch (error) {
-            console.error('保存点赞数据失败:', error);
-        }
-    },
-    
     getCount(folderPath) {
-        return likesData[folderPath] || 0;
+        const meta = getLocalMetadata(folderPath);
+        return meta.likes || 0;
     },
     
     increment(folderPath) {
-        if (!likesData[folderPath]) {
-            likesData[folderPath] = 0;
-        }
-        likesData[folderPath]++;
-        this.save();
-    },
-    
-    getData() {
-        return likesData;
+        const meta = getLocalMetadata(folderPath);
+        const count = (meta.likes || 0) + 1;
+        saveLocalMetadata(folderPath, { likes: count });
     }
 };
 
 // 点踩数据管理
 const dislikesManager = {
-    load() {
-        try {
-            if (fs.existsSync(config.dataFiles.dislikes)) {
-                const data = fs.readFileSync(config.dataFiles.dislikes, 'utf-8');
-                dislikesData = JSON.parse(data);
-            } else {
-                dislikesData = {};
-            }
-        } catch (error) {
-            console.error('加载点踩数据失败:', error);
-            dislikesData = {};
-        }
-    },
-    
-    save() {
-        try {
-            const sortedEntries = Object.entries(dislikesData).sort((a, b) => b[1] - a[1]);
-            const sortedData = {};
-            sortedEntries.forEach(([key, value]) => {
-                sortedData[key] = value;
-            });
-            fs.writeFileSync(config.dataFiles.dislikes, JSON.stringify(sortedData, null, 2), 'utf-8');
-        } catch (error) {
-            console.error('保存点踩数据失败:', error);
-        }
-    },
-    
     getCount(folderPath) {
-        return dislikesData[folderPath] || 0;
+        const meta = getLocalMetadata(folderPath);
+        return meta.dislikes || 0;
     },
     
     increment(folderPath) {
-        if (!dislikesData[folderPath]) {
-            dislikesData[folderPath] = 0;
-        }
-        dislikesData[folderPath]++;
-        this.save();
-    },
-    
-    getData() {
-        return dislikesData;
+        const meta = getLocalMetadata(folderPath);
+        const count = (meta.dislikes || 0) + 1;
+        saveLocalMetadata(folderPath, { dislikes: count });
     }
 };
 
 // 打开次数数据管理
 const openCountsManager = {
-    load() {
-        try {
-            if (fs.existsSync(config.dataFiles.openCounts)) {
-                const data = fs.readFileSync(config.dataFiles.openCounts, 'utf-8');
-                const parsedData = JSON.parse(data);
-                // 兼容旧数据格式：如果是数字，转换为新格式
-                openCountsData = {};
-                Object.keys(parsedData).forEach(folderPath => {
-                    const value = parsedData[folderPath];
-                    if (typeof value === 'number') {
-                        // 旧格式：只有数字，转换为新格式
-                        openCountsData[folderPath] = {
-                            count: value,
-                            lastOpenTime: 0 // 旧数据没有时间戳，设为0
-                        };
-                    } else {
-                        // 新格式：对象 {count, lastOpenTime}
-                        openCountsData[folderPath] = value;
-                    }
-                });
-            } else {
-                openCountsData = {};
-            }
-        } catch (error) {
-            console.error('加载打开次数数据失败:', error);
-            openCountsData = {};
-        }
-    },
-    
-    save() {
-        try {
-            fs.writeFileSync(config.dataFiles.openCounts, JSON.stringify(openCountsData, null, 2), 'utf-8');
-        } catch (error) {
-            console.error('保存打开次数数据失败:', error);
-        }
-    },
-    
     getCount(folderPath) {
-        const data = openCountsData[folderPath];
-        if (!data) return 0;
-        return typeof data === 'number' ? data : data.count || 0;
+        const meta = getLocalMetadata(folderPath);
+        return meta.openCount || 0;
     },
     
     getLastOpenTime(folderPath) {
-        const data = openCountsData[folderPath];
-        if (!data) return 0;
-        return typeof data === 'number' ? 0 : (data.lastOpenTime || 0);
+        const meta = getLocalMetadata(folderPath);
+        return meta.lastOpenTime || 0;
     },
     
     increment(folderPath) {
-        if (!openCountsData[folderPath]) {
-            openCountsData[folderPath] = {
-                count: 0,
-                lastOpenTime: 0
-            };
-        } else if (typeof openCountsData[folderPath] === 'number') {
-            // 兼容旧格式
-            openCountsData[folderPath] = {
-                count: openCountsData[folderPath],
-                lastOpenTime: 0
-            };
-        }
-        openCountsData[folderPath].count++;
-        openCountsData[folderPath].lastOpenTime = Date.now();
-        this.save();
-    },
-    
-    getData() {
-        return openCountsData;
+        const meta = getLocalMetadata(folderPath);
+        const count = (meta.openCount || 0) + 1;
+        saveLocalMetadata(folderPath, { 
+            openCount: count,
+            lastOpenTime: Date.now() 
+        });
     }
 };
 
+// 【核心逻辑】数据迁移：将旧的全局 JSON 数据分配到各个文件夹
+function migrateOldData() {
+    try {
+        console.log('开始检查数据迁移...');
+        
+        const migrators = [
+            { file: config.dataFiles.favorites, key: 'favorites' },
+            { file: config.dataFiles.likes, key: 'likes' },
+            { file: config.dataFiles.dislikes, key: 'dislikes' },
+            { file: config.dataFiles.openCounts, key: 'openCount' }
+        ];
+
+        let migratedAny = false;
+
+        migrators.forEach(m => {
+            if (fs.existsSync(m.file)) {
+                console.log(`正在迁移旧文件: ${m.file}`);
+                const raw = fs.readFileSync(m.file, 'utf-8');
+                const oldData = JSON.parse(raw);
+
+                Object.keys(oldData).forEach(folderPath => {
+                    if (fs.existsSync(folderPath)) {
+                        let value = oldData[folderPath];
+                        let payload = {};
+                        
+                        // 特殊处理打开次数的对象结构
+                        if (m.key === 'openCount' && typeof value === 'object') {
+                            payload.openCount = value.count;
+                            payload.lastOpenTime = value.lastOpenTime;
+                        } else {
+                            payload[m.key] = value;
+                        }
+
+                        saveLocalMetadata(folderPath, payload);
+                        migratedAny = true;
+                    }
+                });
+
+                // 迁移完成后重命名旧文件防止重复迁移
+                fs.renameSync(m.file, m.file + '.bak');
+                console.log(`迁移完成并备份: ${m.file}.bak`);
+            }
+        });
+
+        if (migratedAny) {
+            console.log('数据去中心化迁移成功完成！');
+        }
+    } catch (e) {
+        console.error('迁移过程中出现错误:', e);
+    }
+}
+
 // 初始化所有数据
 function initAllData() {
-    favoritesManager.load();
-    likesManager.load();
-    dislikesManager.load();
-    openCountsManager.load();
+    migrateOldData();
 }
 
 module.exports = {
