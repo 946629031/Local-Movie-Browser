@@ -198,7 +198,7 @@ const interestManager = {
     },
     
     setInterest(folderPath, value) {
-        if (!['interested', 'not-interested', null].includes(value)) return;
+        if (!['interested', 'not-interested', 'no-image', null].includes(value)) return;
         saveLocalMetadata(folderPath, { interest: value });
     }
 };

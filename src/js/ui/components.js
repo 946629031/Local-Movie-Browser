@@ -159,7 +159,8 @@ class UIComponents {
             <div class="toggle-group">
                 <button id="interest-all" class="toggle-btn active">全部</button>
                 <button id="interest-only" class="toggle-btn">感兴趣</button>
-                <button id="interest-not" class="toggle-btn">不感兴趣</button>
+                <button id="interest-not" class="toggle-btn">没兴趣</button>
+                <button id="interest-noimg" class="toggle-btn">没图片</button>
             </div>
         `;
         sidebar.appendChild(interestSubTab);
@@ -178,6 +179,11 @@ class UIComponents {
         };
         interestSubTab.querySelector('#interest-not').onclick = () => {
             this.interestFilter = 'not-interested';
+            this.updateInterestTab();
+            if (onSortChange) onSortChange();
+        };
+        interestSubTab.querySelector('#interest-noimg').onclick = () => {
+            this.interestFilter = 'no-image';
             this.updateInterestTab();
             if (onSortChange) onSortChange();
         };
@@ -257,10 +263,12 @@ class UIComponents {
         const btnAll = subTab.querySelector('#interest-all');
         const btnOnly = subTab.querySelector('#interest-only');
         const btnNot = subTab.querySelector('#interest-not');
+        const btnNoImg = subTab.querySelector('#interest-noimg');
         
         btnAll.classList.toggle('active', this.interestFilter === 'all');
         btnOnly.classList.toggle('active', this.interestFilter === 'interested');
         btnNot.classList.toggle('active', this.interestFilter === 'not-interested');
+        if (btnNoImg) btnNoImg.classList.toggle('active', this.interestFilter === 'no-image');
     }
 
     // 更新视图切换按钮状态

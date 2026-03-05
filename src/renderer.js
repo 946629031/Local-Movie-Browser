@@ -519,7 +519,10 @@ function displayShuffleMode() {
         if (interest) {
             const tag = document.createElement('div');
             tag.className = `interest-tag ${interest}`;
-            tag.innerText = interest === 'interested' ? '✨ 感兴趣' : '💤 没兴趣';
+            let text = '✨ 感兴趣';
+            if (interest === 'not-interested') text = '💤 没兴趣';
+            if (interest === 'no-image') text = '🖼️ 没图片';
+            tag.innerText = text;
             card.appendChild(tag);
         }
 
@@ -571,6 +574,16 @@ function displayShuffleMode() {
         displayShuffleMode();
     };
 
+    const noImgBtn = document.createElement('button');
+    noImgBtn.className = 'shuffle-btn no-image';
+    noImgBtn.innerHTML = '🖼️ 没图片';
+    noImgBtn.onclick = (e) => {
+        e.stopPropagation();
+        dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'no-image');
+        shuffleIndex = getSafeIndex(shuffleIndex + 1);
+        displayShuffleMode();
+    };
+
     const nextNav = document.createElement('button');
     nextNav.className = 'shuffle-nav-btn';
     nextNav.innerHTML = '➡️';
@@ -582,6 +595,7 @@ function displayShuffleMode() {
     controls.appendChild(prevNav);
     controls.appendChild(interestBtn);
     controls.appendChild(notInterestBtn);
+    controls.appendChild(noImgBtn);
     controls.appendChild(nextNav);
 
     container.appendChild(carousel);

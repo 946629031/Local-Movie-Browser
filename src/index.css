@@ -959,7 +959,8 @@ body {
 }
 
 .shuffle-card:not(.active) {
-    pointer-events: none; /* 两边不可点击主要功能 */
+    /* 允许点击以切换索引 */
+    pointer-events: auto;
 }
 
 /* 内部缩略图铺满 */
@@ -1021,6 +1022,12 @@ body {
     border-color: #ff4d4d;
 }
 
+.shuffle-btn.no-image:hover {
+    background: #666;
+    color: white;
+    border-color: #999;
+}
+
 .shuffle-nav-btn {
     width: 60px;
     height: 60px;
@@ -1057,6 +1064,11 @@ body {
 }
 .interest-tag.not-interested {
     background: #ff4d4d;
+    color: white;
+}
+
+.interest-tag.no-image {
+    background: #666;
     color: white;
 }
 
