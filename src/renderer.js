@@ -453,6 +453,16 @@ function displayShuffleMode() {
 
     const container = document.createElement('div');
     container.className = 'shuffle-container';
+
+    // 重新随机按钮
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'shuffle-reset-btn';
+    resetBtn.innerHTML = '🔄 重新随机';
+    resetBtn.onclick = () => {
+        shuffleFolders = []; // 清空，促使重新洗牌
+        displayShuffleMode();
+    };
+    container.appendChild(resetBtn);
     
     const carousel = document.createElement('div');
     carousel.className = 'shuffle-carousel';
