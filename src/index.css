@@ -250,18 +250,27 @@ body {
 
 .image-preview-container {
     padding: 0 20px 20px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
 .preview-thumb {
-    aspect-ratio: 1;
-    border-radius: 8px;
+    flex-grow: 1;
+    height: 280px; /* 调高基础高度 */
+    width: auto;
+    min-width: 300px; /* 最小宽度限制为 300px */
+    max-width: 100%;
+    border-radius: 12px;
     object-fit: cover;
-    width: 100%;
     cursor: pointer;
     transition: var(--transition-fast);
+}
+
+/* 占位符防止最后一行过度拉伸 */
+.image-preview-container::after {
+    content: "";
+    flex-grow: 1000;
 }
 
 .preview-thumb:hover {

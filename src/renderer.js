@@ -111,8 +111,8 @@ function createFolderItem(folder) {
         const previewContainer = document.createElement('div');
         previewContainer.className = 'image-preview-container';
         
-        // 网格模式只显示前 3 张，列表模式显示所有
-        const imagesToShow = isList ? images : images.slice(0, 3);
+        // 网格模式显示前 12 张，列表模式显示所有
+        const imagesToShow = isList ? images : images.slice(0, 12);
         
         imagesToShow.forEach((image, index) => {
             const imgElement = document.createElement('img');
