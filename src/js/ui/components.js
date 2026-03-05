@@ -109,7 +109,8 @@ class UIComponents {
             { id: 'default', text: '🏠 默认', mode: 'default', icon: '🏠' },
             { id: 'likes', text: '👍 按点赞', mode: 'likes', icon: '👍' },
             { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open', icon: '🕒' },
-            { id: 'long-time-unopened', text: '🏚️ 很久没看', mode: 'long-time-unopened', icon: '🏚️' }
+            { id: 'long-time-unopened', text: '🏚️ 很久没看', mode: 'long-time-unopened', icon: '🏚️' },
+            { id: 'shuffle', text: '🔀 随机推荐', mode: 'shuffle', icon: '🔀' }
         ];
 
         tabs.forEach(tab => {
@@ -148,6 +149,38 @@ class UIComponents {
             this.updateViewToggle();
             if (onSortChange) onSortChange();
         };
+
+        // 兴趣排序子菜单 (默认隐藏)
+        const interestSubTab = document.createElement('div');
+        interestSubTab.id = 'interest-sort-sub-tab';
+        interestSubTab.className = 'interest-sort-sub-tab';
+        interestSubTab.innerHTML = `
+            <div class="view-toggle-label">兴趣偏好</div>
+            <div class="toggle-group">
+                <button id="interest-all" class="toggle-btn active">全部</button>
+                <button id="interest-only" class="toggle-btn">感兴趣</button>
+                <button id="interest-not" class="toggle-btn">不感兴趣</button>
+            </div>
+        `;
+        sidebar.appendChild(interestSubTab);
+
+        this.interestFilter = 'all'; // 'all', 'interested', 'not-interested'
+        
+        interestSubTab.querySelector('#interest-all').onclick = () => {
+            this.interestFilter = 'all';
+            this.updateInterestTab();
+            if (onSortChange) onSortChange();
+        };
+        interestSubTab.querySelector('#interest-only').onclick = () => {
+            this.interestFilter = 'interested';
+            this.updateInterestTab();
+            if (onSortChange) onSortChange();
+        };
+        interestSubTab.querySelector('#interest-not').onclick = () => {
+            this.interestFilter = 'not-interested';
+            this.updateInterestTab();
+            if (onSortChange) onSortChange();
+        };
         
         // 分页容器移动到侧边栏底部
         this.paginationDiv = document.createElement('div');
@@ -164,9 +197,11 @@ class UIComponents {
             'default': document.getElementById('sort-tab-default'),
             'likes': document.getElementById('sort-tab-likes'),
             'recent-open': document.getElementById('sort-tab-recent-open'),
-            'long-time-unopened': document.getElementById('sort-tab-long-time-unopened')
+            'long-time-unopened': document.getElementById('sort-tab-long-time-unopened'),
+            'shuffle': document.getElementById('sort-tab-shuffle')
         };
         const likeSortSubTab = document.getElementById('like-sort-sub-tab');
+        const interestSubTab = document.getElementById('interest-sort-sub-tab');
 
         // 重置所有tab
         Object.values(tabsMap).forEach(tab => tab && tab.classList.remove('active'));
@@ -174,6 +209,17 @@ class UIComponents {
         // 激活当前tab
         const activeTab = tabsMap[this.sortMode];
         if (activeTab) activeTab.classList.add('active');
+
+        // 这里的逻辑：除了 随机模式 之外，都可以显示兴趣筛选 (或者根据需求定)
+        if (interestSubTab) {
+            if (this.sortMode !== 'shuffle' && this.sortMode !== 'favorites') {
+                interestSubTab.style.display = 'flex';
+                interestSubTab.classList.add('flex');
+            } else {
+                interestSubTab.style.display = 'none';
+                interestSubTab.classList.remove('flex');
+            }
+        }
 
         // 处理点赞排序子菜单显示
         if (likeSortSubTab) {
@@ -201,6 +247,20 @@ class UIComponents {
                 dislikesSortBtn.classList.add('active');
             }
         }
+    }
+
+    // 更新兴趣筛选状态
+    updateInterestTab() {
+        const subTab = document.getElementById('interest-sort-sub-tab');
+        if (!subTab) return;
+        
+        const btnAll = subTab.querySelector('#interest-all');
+        const btnOnly = subTab.querySelector('#interest-only');
+        const btnNot = subTab.querySelector('#interest-not');
+        
+        btnAll.classList.toggle('active', this.interestFilter === 'all');
+        btnOnly.classList.toggle('active', this.interestFilter === 'interested');
+        btnNot.classList.toggle('active', this.interestFilter === 'not-interested');
     }
 
     // 更新视图切换按钮状态

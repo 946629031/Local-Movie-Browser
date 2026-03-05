@@ -239,6 +239,11 @@ function createFolderItem(folder) {
 function displayContent() {
     const contentDiv = document.getElementById('content');
     
+    // 恢复分页控件显示 (如果是从随机模式切换回来)
+    if (uiComponents.paginationDiv) {
+        uiComponents.paginationDiv.style.display = 'flex';
+    }
+    
     if (appState.allFolders.length === 0) {
         appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
         fileSystem.saveFoldersToFile(appState.allFolders);
@@ -270,6 +275,20 @@ function displayContent() {
             const collections = dataManager.favorites.getCollections(folder);
             return collections.includes(uiComponents.selectedCollection);
         });
+    }
+
+    // 兴趣筛选 (除收藏夹模式外都支持)
+    if (uiComponents.sortMode !== 'favorites' && uiComponents.interestFilter !== 'all') {
+        foldersToUse = foldersToUse.filter(folder => {
+            const interest = dataManager.interest.getInterest(folder);
+            return interest === uiComponents.interestFilter;
+        });
+    }
+
+    // 随机推荐模式单独渲染
+    if (uiComponents.sortMode === 'shuffle') {
+        displayShuffleMode();
+        return;
     }
     
     if (uiComponents.sortMode === 'favorites' && uiComponents.selectedCollection) {
@@ -412,6 +431,184 @@ function initScrollToTopButton() {
     
     appState.scrollToTopButton.style.opacity = '0';
     appState.scrollToTopButton.style.pointerEvents = 'none';
+}
+// --- 随机推荐 (Shuffle) 模式实现 ---
+let shuffleIndex = 0;
+let shuffleFolders = [];
+
+function displayShuffleMode() {
+    const contentDiv = document.getElementById('content');
+    contentDiv.innerHTML = '';
+    
+    // 隐藏侧边栏分页控件，因为是随机模式
+    if (uiComponents.paginationDiv) {
+        uiComponents.paginationDiv.style.display = 'none';
+    }
+
+    // 获取随机洗牌后的列表 (仅首次或重置时)
+    if (shuffleFolders.length === 0) {
+        shuffleFolders = [...appState.allFolders].sort(() => Math.random() - 0.5);
+        shuffleIndex = 0;
+    }
+
+    const container = document.createElement('div');
+    container.className = 'shuffle-container';
+    
+    const carousel = document.createElement('div');
+    carousel.className = 'shuffle-carousel';
+    
+    // 我们展示 3 个索引: prev, curr, next
+    const len = shuffleFolders.length;
+    const getSafeIndex = (idx) => (idx + len) % len;
+    
+    const indices = [
+        { type: 'prev', idx: getSafeIndex(shuffleIndex - 1) },
+        { type: 'active', idx: shuffleIndex },
+        { type: 'next', idx: getSafeIndex(shuffleIndex + 1) }
+    ];
+
+    indices.forEach(item => {
+        const folder = shuffleFolders[item.idx];
+        const card = document.createElement('div');
+        card.className = `shuffle-card ${item.type}`;
+        
+        const files = fileSystem.getFilesInFolder(folder);
+        // 优先展示第一张图
+        const thumb = files.images.length > 0 ? files.images[0] : '';
+        
+        if (thumb) {
+            const img = document.createElement('img');
+            img.src = `file://${thumb}`;
+            img.className = 'card-thumb';
+            card.appendChild(img);
+        }
+
+        const info = document.createElement('div');
+        info.className = 'card-info';
+        
+        const title = document.createElement('div');
+        title.className = 'card-title';
+        title.innerText = path.basename(folder);
+        info.appendChild(title);
+
+        const interest = dataManager.interest.getInterest(folder);
+        if (interest) {
+            const tag = document.createElement('div');
+            tag.className = `interest-tag ${interest}`;
+            tag.innerText = interest === 'interested' ? '✨ 感兴趣' : '💤 没兴趣';
+            card.appendChild(tag);
+        }
+
+        card.appendChild(info);
+
+        // 如果是中间卡片，允许点击打开详情弹窗
+        if (item.type === 'active') {
+            card.onclick = () => showMovieDeepDialog(folder);
+        } else {
+            // 两边卡片点击也能切换
+            card.onclick = () => {
+                shuffleIndex = item.idx;
+                displayShuffleMode();
+            };
+        }
+
+        carousel.appendChild(card);
+    });
+
+    // 推荐控制按钮
+    const controls = document.createElement('div');
+    controls.className = 'shuffle-controls';
+
+    const prevNav = document.createElement('button');
+    prevNav.className = 'shuffle-nav-btn';
+    prevNav.innerHTML = '⬅️';
+    prevNav.onclick = () => {
+        shuffleIndex = getSafeIndex(shuffleIndex - 1);
+        displayShuffleMode();
+    };
+
+    const interestBtn = document.createElement('button');
+    interestBtn.className = 'shuffle-btn interested';
+    interestBtn.innerHTML = '❤️ 感兴趣';
+    interestBtn.onclick = (e) => {
+        e.stopPropagation();
+        dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
+        shuffleIndex = getSafeIndex(shuffleIndex + 1);
+        displayShuffleMode();
+    };
+
+    const notInterestBtn = document.createElement('button');
+    notInterestBtn.className = 'shuffle-btn not-interested';
+    notInterestBtn.innerHTML = '💤 没兴趣';
+    notInterestBtn.onclick = (e) => {
+        e.stopPropagation();
+        dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'not-interested');
+        shuffleIndex = getSafeIndex(shuffleIndex + 1);
+        displayShuffleMode();
+    };
+
+    const nextNav = document.createElement('button');
+    nextNav.className = 'shuffle-nav-btn';
+    nextNav.innerHTML = '➡️';
+    nextNav.onclick = () => {
+        shuffleIndex = getSafeIndex(shuffleIndex + 1);
+        displayShuffleMode();
+    };
+
+    controls.appendChild(prevNav);
+    controls.appendChild(interestBtn);
+    controls.appendChild(notInterestBtn);
+    controls.appendChild(nextNav);
+
+    container.appendChild(carousel);
+    container.appendChild(controls);
+    contentDiv.appendChild(container);
+    
+    uiComponents.updateSortTab();
+}
+
+/**
+ * 深入详情展示弹窗
+ */
+function showMovieDeepDialog(folderPath) {
+    const dialog = document.createElement('div');
+    dialog.className = 'favorite-dialog';
+    
+    const content = document.createElement('div');
+    content.className = 'favorite-dialog-content';
+    content.style.maxWidth = '90vw';
+    content.style.width = '1200px';
+    content.style.padding = '0'; // 内部卡片自带padding
+    
+    const wrapper = document.createElement('div');
+    wrapper.style.maxHeight = '80vh';
+    wrapper.style.overflowY = 'auto';
+    wrapper.style.padding = '30px';
+
+    const folderItem = createFolderItem(folderPath);
+    
+    // 强制展开所有图片，移除“展开图库”按钮
+    const gallery = folderItem.querySelector('.image-preview-container');
+    if (gallery) {
+        gallery.classList.remove('collapsed');
+        gallery.style.maxHeight = 'none';
+        const expandBtn = folderItem.querySelector('.expand-all-btn');
+        if (expandBtn) expandBtn.style.display = 'none';
+    }
+
+    wrapper.appendChild(folderItem);
+    
+    const closeBtn = document.createElement('button');
+    closeBtn.innerText = '关闭详情';
+    closeBtn.className = 'favorite-close-btn';
+    closeBtn.style.margin = '20px';
+    closeBtn.style.width = 'calc(100% - 40px)';
+    closeBtn.onclick = () => document.body.removeChild(dialog);
+
+    content.appendChild(wrapper);
+    content.appendChild(closeBtn);
+    dialog.appendChild(content);
+    document.body.appendChild(dialog);
 }
 
 // 全局函数（供HTML调用）

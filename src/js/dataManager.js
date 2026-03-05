@@ -190,6 +190,19 @@ const openCountsManager = {
     }
 };
 
+// 兴趣偏好管理 (感兴趣/不感兴趣)
+const interestManager = {
+    getInterest(folderPath) {
+        const meta = getLocalMetadata(folderPath);
+        return meta.interest || null; // 'interested', 'not-interested', null
+    },
+    
+    setInterest(folderPath, value) {
+        if (!['interested', 'not-interested', null].includes(value)) return;
+        saveLocalMetadata(folderPath, { interest: value });
+    }
+};
+
 // 工具方法
 const utilsManager = {
     getBirthtime(folderPath) {
@@ -244,6 +257,7 @@ module.exports = {
     likes: likesManager,
     dislikes: dislikesManager,
     openCounts: openCountsManager,
+    interest: interestManager,
     utils: utilsManager,
     initAllData,
     indexAllFolders // 导出索引函数
