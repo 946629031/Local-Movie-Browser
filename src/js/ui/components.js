@@ -296,7 +296,7 @@ class UIComponents {
         for (let i = 0; i < totalPages; i++) {
             const pageButton = document.createElement('button');
             pageButton.innerText = i + 1;
-            pageButton.className = 'pagination-btn';
+            pageButton.className = 'pagination-btn pagination-btn-number';
             if (i === currentPage) {
                 pageButton.classList.add('active');
             }
