@@ -408,27 +408,17 @@ body {
 }
 
 /* 分页器布局优化 */
+/* 分页器布局恢复：垂直排列 */
 .pagination-sidebar {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
-    gap: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     width: 100%;
 }
 
-/* 针对非纯数字按钮（如上一页/下一页/标签名）进行跨列处理 */
 .pagination-btn {
-    grid-column: span 1;
-}
-
-.pagination-btn:not(:empty) {
-    /* 如果文字较多或者是特定功能按钮，占据整行 */
-    grid-column: 1 / -1;
-}
-
-/* 如果是纯数字页码，保持 45px 宽度网格 */
-.pagination-btn-number {
-    grid-column: span 1 !important;
-    justify-content: center;
+    width: 100%;
+    margin-bottom: 4px;
 }
 
 .pagination-btn {
