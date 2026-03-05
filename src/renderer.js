@@ -438,181 +438,209 @@ let shuffleFolders = [];
 
 function displayShuffleMode() {
     const contentDiv = document.getElementById('content');
-    contentDiv.innerHTML = '';
     
-    // 隐藏侧边栏分页控件，因为是随机模式
+    // 隐藏侧边栏分页控件
     if (uiComponents.paginationDiv) {
         uiComponents.paginationDiv.style.display = 'none';
     }
 
-    // 获取随机洗牌后的列表 (仅首次或重置时)
+    // 获取随机洗牌后的列表
     if (shuffleFolders.length === 0) {
         shuffleFolders = [...appState.allFolders].sort(() => Math.random() - 0.5);
         shuffleIndex = 0;
     }
 
-    const container = document.createElement('div');
-    container.className = 'shuffle-container';
+    let container = contentDiv.querySelector('.shuffle-container');
+    let carousel;
 
-    // 重新随机按钮
-    const resetBtn = document.createElement('button');
-    resetBtn.className = 'shuffle-reset-btn';
-    resetBtn.innerHTML = '🔄 重新随机';
-    resetBtn.onclick = () => {
-        shuffleFolders = []; // 清空，促使重新洗牌
-        displayShuffleMode();
-    };
-    container.appendChild(resetBtn);
-    
-    const carousel = document.createElement('div');
-    carousel.className = 'shuffle-carousel';
-    
-    // 我们展示 3 个索引: prev, curr, next
+    if (!container) {
+        contentDiv.innerHTML = '';
+        container = document.createElement('div');
+        container.className = 'shuffle-container';
+        
+        // 重新随机按钮
+        const resetBtn = document.createElement('button');
+        resetBtn.className = 'shuffle-reset-btn';
+        resetBtn.innerHTML = '🔄 重新随机';
+        resetBtn.onclick = () => {
+            shuffleFolders = [];
+            displayShuffleMode();
+        };
+        container.appendChild(resetBtn);
+
+        carousel = document.createElement('div');
+        carousel.className = 'shuffle-carousel';
+        container.appendChild(carousel);
+
+        // 创建三个永久卡片槽
+        for (let i = 0; i < 3; i++) {
+            const card = document.createElement('div');
+            card.className = 'shuffle-card';
+            card.dataset.slot = i;
+            carousel.appendChild(card);
+        }
+
+        // 推荐控制按钮
+        const controls = document.createElement('div');
+        controls.className = 'shuffle-controls';
+
+        const prevNav = document.createElement('button');
+        prevNav.className = 'shuffle-nav-btn';
+        prevNav.innerHTML = '⬅️';
+        prevNav.onclick = () => {
+            shuffleIndex = (shuffleIndex - 1 + shuffleFolders.length) % shuffleFolders.length;
+            displayShuffleMode();
+        };
+
+        const interestBtn = document.createElement('button');
+        interestBtn.className = 'shuffle-btn interested';
+        interestBtn.innerHTML = '❤️ 感兴趣';
+        interestBtn.onclick = (e) => {
+            e.stopPropagation();
+            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
+            shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
+            displayShuffleMode();
+        };
+
+        const notInterestBtn = document.createElement('button');
+        notInterestBtn.className = 'shuffle-btn not-interested';
+        notInterestBtn.innerHTML = '💤 没兴趣';
+        notInterestBtn.onclick = (e) => {
+            e.stopPropagation();
+            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'not-interested');
+            shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
+            displayShuffleMode();
+        };
+
+        const noImgBtn = document.createElement('button');
+        noImgBtn.className = 'shuffle-btn no-image';
+        noImgBtn.innerHTML = '🖼️ 没图片';
+        noImgBtn.onclick = (e) => {
+            e.stopPropagation();
+            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'no-image');
+            shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
+            displayShuffleMode();
+        };
+
+        const nextNav = document.createElement('button');
+        nextNav.className = 'shuffle-nav-btn';
+        nextNav.innerHTML = '➡️';
+        nextNav.onclick = () => {
+            shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
+            displayShuffleMode();
+        };
+
+        controls.appendChild(prevNav);
+        controls.appendChild(interestBtn);
+        controls.appendChild(notInterestBtn);
+        controls.appendChild(noImgBtn);
+        controls.appendChild(nextNav);
+        container.appendChild(controls);
+
+        contentDiv.appendChild(container);
+        carousel = container.querySelector('.shuffle-carousel');
+    } else {
+        carousel = container.querySelector('.shuffle-carousel');
+    }
+
+    // 更新三个卡片的状态和内容
     const len = shuffleFolders.length;
     const getSafeIndex = (idx) => (idx + len) % len;
     
-    const indices = [
-        { type: 'prev', idx: getSafeIndex(shuffleIndex - 1) },
-        { type: 'active', idx: shuffleIndex },
-        { type: 'next', idx: getSafeIndex(shuffleIndex + 1) }
+    const slots = carousel.querySelectorAll('.shuffle-card');
+    
+    // 定义映射：哪个 slot 对应哪个位置
+    // slot 0, 1, 2 循环使用
+    const mapping = [
+        { type: 'active', idx: shuffleIndex, slotIdx: shuffleIndex % 3 },
+        { type: 'next', idx: getSafeIndex(shuffleIndex + 1), slotIdx: (shuffleIndex + 1) % 3 },
+        { type: 'prev', idx: getSafeIndex(shuffleIndex - 1), slotIdx: (shuffleIndex - 1 + 3) % 3 }
     ];
 
-    indices.forEach(item => {
+    mapping.forEach(item => {
+        const card = slots[item.slotIdx];
         const folder = shuffleFolders[item.idx];
-        const card = document.createElement('div');
-        card.className = `shuffle-card ${item.type}`;
         
-        const files = fileSystem.getFilesInFolder(folder);
-        // 优先展示 GIF 图
-        let thumb = files.images.find(img => img.toLowerCase().endsWith('.gif'));
-        // 如果没有 GIF，展示第一张图
-        if (!thumb && files.images.length > 0) thumb = files.images[0];
+        // 仅在内容变化时重新渲染卡片内部 (优化性能)
+        if (card.dataset.folder !== folder) {
+            updateCardContent(card, folder);
+            card.dataset.folder = folder;
+        }
         
-        if (thumb) {
-            const img = document.createElement('img');
-            img.src = `file://${thumb}`;
-            img.className = 'card-thumb';
-            card.appendChild(img);
-        }
-
-        const info = document.createElement('div');
-        info.className = 'card-info';
-        
-        const folderName = path.basename(folder);
-        const title = document.createElement('div');
-        title.className = 'card-title';
-        title.innerText = folderName;
-        info.appendChild(title);
-
-        // 鼠标跟随标题提示逻辑
-        let tooltip = document.getElementById('shuffle-title-tooltip');
-        if (!tooltip) {
-            tooltip = document.createElement('div');
-            tooltip.id = 'shuffle-title-tooltip';
-            tooltip.className = 'shuffle-title-tooltip';
-            document.body.appendChild(tooltip);
-        }
-
-        card.onmouseenter = () => {
-            tooltip.innerText = folderName;
-            tooltip.style.opacity = '1';
-        };
-        card.onmousemove = (e) => {
-            tooltip.style.left = (e.clientX + 15) + 'px';
-            tooltip.style.top = (e.clientY + 15) + 'px';
-        };
-        card.onmouseleave = () => {
-            tooltip.style.opacity = '0';
-        };
-
-        const interest = dataManager.interest.getInterest(folder);
-        if (interest) {
-            const tag = document.createElement('div');
-            tag.className = `interest-tag ${interest}`;
-            let text = '✨ 感兴趣';
-            if (interest === 'not-interested') text = '💤 没兴趣';
-            if (interest === 'no-image') text = '🖼️ 没图片';
-            tag.innerText = text;
-            card.appendChild(tag);
-        }
-
-        card.appendChild(info);
-
-        // 如果是中间卡片，允许点击打开详情弹窗
+        // 【修复】点击事件必须每次都更新映射，因为同一个卡片槽在切换时会从 prev 变成 active
         if (item.type === 'active') {
             card.onclick = () => showMovieDeepDialog(folder);
         } else {
-            // 两边卡片点击也能切换
             card.onclick = () => {
                 shuffleIndex = item.idx;
                 displayShuffleMode();
             };
         }
-
-        carousel.appendChild(card);
+        
+        // 每次都更新类名以触发布局切换动画
+        card.className = `shuffle-card ${item.type}`;
     });
 
-    // 推荐控制按钮
-    const controls = document.createElement('div');
-    controls.className = 'shuffle-controls';
-
-    const prevNav = document.createElement('button');
-    prevNav.className = 'shuffle-nav-btn';
-    prevNav.innerHTML = '⬅️';
-    prevNav.onclick = () => {
-        shuffleIndex = getSafeIndex(shuffleIndex - 1);
-        displayShuffleMode();
-    };
-
-    const interestBtn = document.createElement('button');
-    interestBtn.className = 'shuffle-btn interested';
-    interestBtn.innerHTML = '❤️ 感兴趣';
-    interestBtn.onclick = (e) => {
-        e.stopPropagation();
-        dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
-        shuffleIndex = getSafeIndex(shuffleIndex + 1);
-        displayShuffleMode();
-    };
-
-    const notInterestBtn = document.createElement('button');
-    notInterestBtn.className = 'shuffle-btn not-interested';
-    notInterestBtn.innerHTML = '💤 没兴趣';
-    notInterestBtn.onclick = (e) => {
-        e.stopPropagation();
-        dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'not-interested');
-        shuffleIndex = getSafeIndex(shuffleIndex + 1);
-        displayShuffleMode();
-    };
-
-    const noImgBtn = document.createElement('button');
-    noImgBtn.className = 'shuffle-btn no-image';
-    noImgBtn.innerHTML = '🖼️ 没图片';
-    noImgBtn.onclick = (e) => {
-        e.stopPropagation();
-        dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'no-image');
-        shuffleIndex = getSafeIndex(shuffleIndex + 1);
-        displayShuffleMode();
-    };
-
-    const nextNav = document.createElement('button');
-    nextNav.className = 'shuffle-nav-btn';
-    nextNav.innerHTML = '➡️';
-    nextNav.onclick = () => {
-        shuffleIndex = getSafeIndex(shuffleIndex + 1);
-        displayShuffleMode();
-    };
-
-    controls.appendChild(prevNav);
-    controls.appendChild(interestBtn);
-    controls.appendChild(notInterestBtn);
-    controls.appendChild(noImgBtn);
-    controls.appendChild(nextNav);
-
-    container.appendChild(carousel);
-    container.appendChild(controls);
-    contentDiv.appendChild(container);
-    
     uiComponents.updateSortTab();
+}
+
+/**
+ * 更新单个卡片的内容
+ */
+function updateCardContent(card, folder) {
+    card.innerHTML = '';
+    const files = fileSystem.getFilesInFolder(folder);
+    let thumb = files.images.find(img => img.toLowerCase().endsWith('.gif'));
+    if (!thumb && files.images.length > 0) thumb = files.images[0];
+    
+    if (thumb) {
+        const img = document.createElement('img');
+        img.src = `file://${thumb}`;
+        img.className = 'card-thumb';
+        card.appendChild(img);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'card-info';
+    
+    const folderName = path.basename(folder);
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.innerText = folderName;
+    info.appendChild(title);
+
+    // 提示逻辑
+    card.onmouseenter = () => {
+        const tooltip = document.getElementById('shuffle-title-tooltip');
+        if (tooltip) {
+            tooltip.innerText = folderName;
+            tooltip.style.opacity = '1';
+        }
+    };
+    card.onmousemove = (e) => {
+        const tooltip = document.getElementById('shuffle-title-tooltip');
+        if (tooltip) {
+            tooltip.style.left = (e.clientX + 15) + 'px';
+            tooltip.style.top = (e.clientY + 15) + 'px';
+        }
+    };
+    card.onmouseleave = () => {
+        const tooltip = document.getElementById('shuffle-title-tooltip');
+        if (tooltip) tooltip.style.opacity = '0';
+    };
+
+    const interest = dataManager.interest.getInterest(folder);
+    if (interest) {
+        const tag = document.createElement('div');
+        tag.className = `interest-tag ${interest}`;
+        let text = '✨ 感兴趣';
+        if (interest === 'not-interested') text = '💤 没兴趣';
+        if (interest === 'no-image') text = '🖼️ 没图片';
+        tag.innerText = text;
+        card.appendChild(tag);
+    }
+
+    card.appendChild(info);
 }
 
 /**

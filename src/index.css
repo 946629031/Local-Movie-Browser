@@ -811,27 +811,37 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    /* 移除 animation，通过 JS 在首次进入时添加，或仅保留位移感 */
 }
+
+@keyframes shuffleReveal {
+    0% { 
+        filter: blur(10px);
+        transform: translateY(30px);
+    }
+    100% { 
+        filter: blur(0);
+        transform: translateY(0);
+    }
+}
+/* 注意：由于动画中 100% 没写 transform，它会自动平滑过渡到 class 定义的 transform (active/prev/next) */
 
 /* 状态分配 */
 .shuffle-card.prev {
     transform: translateX(-65%) translateZ(-200px) rotateY(20deg);
-    opacity: 0.6;
     z-index: 1;
 }
 
 .shuffle-card.active {
     transform: translateX(0) translateZ(0);
-    opacity: 1;
     z-index: 10;
-    width: 550px; /* 中间最大 */
+    width: 450px; /* 统一宽度，避免切换时拉伸 */
     box-shadow: 0 20px 60px rgba(0,245,212,0.2), 0 0 30px rgba(0,0,0,0.4);
     border-color: var(--accent-emerald);
 }
 
 .shuffle-card.next {
     transform: translateX(65%) translateZ(-200px) rotateY(-20deg);
-    opacity: 0.6;
     z-index: 1;
 }
 
@@ -907,26 +917,28 @@ body {
 
 .shuffle-reset-btn {
     position: absolute;
-    top: 30px;
-    left: 30px;
-    padding: 10px 20px;
-    background: rgba(0, 245, 212, 0.1);
-    border: 1px solid var(--accent-emerald);
-    color: var(--accent-emerald);
-    border-radius: 12px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    top: 24px;
+    left: 24px;
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-muted);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 500;
     cursor: pointer;
     z-index: 150;
     transition: all 0.3s ease;
     backdrop-filter: var(--glass-blur);
+    opacity: 0.5; /* 初始低透明度，不抢眼 */
 }
 
 .shuffle-reset-btn:hover {
-    background: var(--accent-emerald);
-    color: var(--bg-main);
-    transform: scale(1.05);
-    box-shadow: 0 0 20px var(--accent-emerald-glow);
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--accent-emerald);
+    border-color: var(--accent-emerald);
+    box-shadow: 0 0 15px var(--accent-emerald-glow);
 }
 
 .shuffle-nav-btn {

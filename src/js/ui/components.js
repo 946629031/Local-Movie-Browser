@@ -13,7 +13,7 @@ class UIComponents {
     constructor() {
         this.searchBar = null;
         this.paginationDiv = null;
-        this.sortMode = 'likes';
+        this.sortMode = 'shuffle';
         this.likeSortMode = 'likes';
         this.searchKeyword = '';
         this.filteredFolders = [];
