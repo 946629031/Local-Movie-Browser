@@ -19,6 +19,7 @@ class UIComponents {
         this.filteredFolders = [];
         this.selectedCollection = null; // 当前选中的收藏夹
         this.viewMode = 'grid'; // 新增：'grid' 或 'list'
+        this.isSidebarMini = false; // 侧边栏是否处于迷你模式
     }
 
     // 初始化搜索栏
@@ -91,18 +92,30 @@ class UIComponents {
 
         sidebar.innerHTML = ''; // 清空
 
+        // 侧边栏展开/收起切换按钮
+        const toggleBtn = document.createElement('button');
+        toggleBtn.className = 'sidebar-toggle';
+        toggleBtn.innerHTML = this.isSidebarMini ? '➡️' : '⬅️ 收起';
+        toggleBtn.title = '切换侧边栏状态';
+        toggleBtn.onclick = () => {
+            this.isSidebarMini = !this.isSidebarMini;
+            document.querySelector('.app-container').classList.toggle('sidebar-mini', this.isSidebarMini);
+            toggleBtn.innerHTML = this.isSidebarMini ? '➡️' : '⬅️ 收起';
+        };
+        sidebar.appendChild(toggleBtn);
+
         const tabs = [
-            { id: 'favorites', text: '⭐ 收藏夹', mode: 'favorites' },
-            { id: 'default', text: '🏠 默认', mode: 'default' },
-            { id: 'likes', text: '👍 按点赞', mode: 'likes' },
-            { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open' }
+            { id: 'favorites', text: '⭐ 收藏夹', mode: 'favorites', icon: '⭐' },
+            { id: 'default', text: '🏠 默认', mode: 'default', icon: '🏠' },
+            { id: 'likes', text: '👍 按点赞', mode: 'likes', icon: '👍' },
+            { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open', icon: '🕒' }
         ];
 
         tabs.forEach(tab => {
             const btn = document.createElement('button');
             btn.id = `sort-tab-${tab.id}`;
-            btn.innerText = tab.text;
             btn.className = `nav-item ${this.sortMode === tab.mode ? 'active' : ''}`;
+            btn.innerHTML = `<i>${tab.icon}</i> <span>${tab.text.substring(2)}</span>`;
             btn.onclick = () => {
                 this.sortMode = tab.mode;
                 this.selectedCollection = null;

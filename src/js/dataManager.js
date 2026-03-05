@@ -2,13 +2,24 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 
+// 全局元数据缓存（内存索引）
+let _fullCache = new Map(); // folderPath -> metadata object
+let _collectionsCache = new Map(); // collectionName -> count
+
 // 内部辅助函数：读取文件夹下的本地元数据
 function getLocalMetadata(folderPath) {
+    // 优先从缓存读取
+    if (_fullCache.has(folderPath)) {
+        return _fullCache.get(folderPath);
+    }
+
     const metaPath = path.join(folderPath, config.dataFiles.localMetadataFile);
     try {
         if (fs.existsSync(metaPath)) {
             const data = fs.readFileSync(metaPath, 'utf-8');
-            return JSON.parse(data);
+            const parsed = JSON.parse(data);
+            _fullCache.set(folderPath, parsed);
+            return parsed;
         }
     } catch (e) {
         console.error(`读取本地数据失败 [${folderPath}]:`, e);
@@ -16,19 +27,54 @@ function getLocalMetadata(folderPath) {
     return {};
 }
 
-// 内部辅助函数：保存元数据到本地
+// 内部辅助函数：保存元数据到本地并更新缓存
 function saveLocalMetadata(folderPath, data) {
     const metaPath = path.join(folderPath, config.dataFiles.localMetadataFile);
     try {
-        // 合并现有数据，防止覆盖其他模块的数据
         const existing = getLocalMetadata(folderPath);
         const merged = { ...existing, ...data };
+        
+        // 写入磁盘
         fs.writeFileSync(metaPath, JSON.stringify(merged, null, 2), 'utf-8');
+        
+        // 更新内存缓存
+        _fullCache.set(folderPath, merged);
+        
+        // 如果涉及收藏夹变更，需重新计算标签统计（简单处理：置为失效并在下次展示时重建，或增量更新）
+        // 这里采用增量更新逻辑
+        if (data.favorites) {
+            // 重新索引所有标签统计
+            rebuildCollectionsCache();
+        }
+        
         return true;
     } catch (e) {
         console.error(`保存本地数据失败 [${folderPath}]:`, e);
         return false;
     }
+}
+
+// 构建收藏标签统计缓存
+function rebuildCollectionsCache() {
+    _collectionsCache.clear();
+    _fullCache.forEach((meta) => {
+        if (meta.favorites) {
+            meta.favorites.forEach(c => {
+                _collectionsCache.set(c, (_collectionsCache.get(c) || 0) + 1);
+            });
+        }
+    });
+}
+
+// 核心改进：扫描影片时一次性索引所有数据
+function indexAllFolders(folders) {
+    console.log(`正在索引 ${folders.length} 个文件夹的数据...`);
+    _fullCache.clear();
+    folders.forEach(folder => {
+        getLocalMetadata(folder); // 这会填充 _fullCache
+    });
+    rebuildCollectionsCache();
+    console.log('索引构建完成。');
 }
 
 // 收藏数据管理
@@ -55,18 +101,39 @@ const favoritesManager = {
     remove(folderPath, collectionName) {
         const meta = getLocalMetadata(folderPath);
         let favs = meta.favorites || [];
-        favs = favs.filter(c => c !== collectionName);
-        saveLocalMetadata(folderPath, { favorites: favs });
+        if (favs.includes(collectionName)) {
+            favs = favs.filter(c => c !== collectionName);
+            saveLocalMetadata(folderPath, { favorites: favs });
+        }
     },
     
-    // 注意：获取“所有”收藏夹由于去中心化变得耗时，这里可以考虑在扫描时建立缓存
-    // 暂时采用空数组，后续由 renderer 在显示时动态统计或由扫描器维护
     getAllCollections() {
-        return config.fixedCollections.map(c => c.name); 
+        const collections = new Set(config.fixedCollections.map(c => c.name));
+        _collectionsCache.forEach((count, name) => collections.add(name));
+        return Array.from(collections);
     },
     
     getCollectionCount(collectionName) {
-        return 0; // 同上，需要全局索引
+        return _collectionsCache.get(collectionName) || 0;
+    },
+
+    // 全局重命名标签
+    renameCollection(oldName, newName, allFolders) {
+        if (!oldName || !newName || oldName === newName) return;
+        console.log(`正在将标签 [${oldName}] 重命名为 [${newName}]...`);
+        
+        allFolders.forEach(folder => {
+            const meta = getLocalMetadata(folder);
+            if (meta.favorites && meta.favorites.includes(oldName)) {
+                let favs = meta.favorites.map(c => c === oldName ? newName : c);
+                // 去重
+                favs = Array.from(new Set(favs));
+                saveLocalMetadata(folder, { favorites: favs });
+            }
+        });
+        
+        rebuildCollectionsCache();
+        console.log('重命名完成。');
     }
 };
 
@@ -120,19 +187,15 @@ const openCountsManager = {
     }
 };
 
-// 【核心逻辑】数据迁移：将旧的全局 JSON 数据分配到各个文件夹
+// 数据迁移
 function migrateOldData() {
     try {
-        console.log('开始检查数据迁移...');
-        
         const migrators = [
             { file: config.dataFiles.favorites, key: 'favorites' },
             { file: config.dataFiles.likes, key: 'likes' },
             { file: config.dataFiles.dislikes, key: 'dislikes' },
             { file: config.dataFiles.openCounts, key: 'openCount' }
         ];
-
-        let migratedAny = false;
 
         migrators.forEach(m => {
             if (fs.existsSync(m.file)) {
@@ -144,35 +207,23 @@ function migrateOldData() {
                     if (fs.existsSync(folderPath)) {
                         let value = oldData[folderPath];
                         let payload = {};
-                        
-                        // 特殊处理打开次数的对象结构
                         if (m.key === 'openCount' && typeof value === 'object') {
                             payload.openCount = value.count;
                             payload.lastOpenTime = value.lastOpenTime;
                         } else {
                             payload[m.key] = value;
                         }
-
                         saveLocalMetadata(folderPath, payload);
-                        migratedAny = true;
                     }
                 });
-
-                // 迁移完成后重命名旧文件防止重复迁移
                 fs.renameSync(m.file, m.file + '.bak');
-                console.log(`迁移完成并备份: ${m.file}.bak`);
             }
         });
-
-        if (migratedAny) {
-            console.log('数据去中心化迁移成功完成！');
-        }
     } catch (e) {
-        console.error('迁移过程中出现错误:', e);
+        console.error('迁移错误:', e);
     }
 }
 
-// 初始化所有数据
 function initAllData() {
     migrateOldData();
 }
@@ -182,6 +233,7 @@ module.exports = {
     likes: likesManager,
     dislikes: dislikesManager,
     openCounts: openCountsManager,
-    initAllData
+    initAllData,
+    indexAllFolders // 导出索引函数
 };
 

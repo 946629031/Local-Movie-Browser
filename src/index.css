@@ -68,6 +68,54 @@ body {
     flex: 1;
     margin-left: 200px;
     padding: 80px 40px 40px;
+    transition: margin-left var(--transition-slow);
+}
+
+.app-container.sidebar-mini .sidebar {
+    width: 70px;
+}
+
+.app-container.sidebar-mini .main-content {
+    margin-left: 70px;
+}
+
+.app-container.sidebar-mini .top-bar {
+    left: 70px;
+}
+
+.app-container.sidebar-mini .nav-item span {
+    display: none;
+}
+
+.app-container.sidebar-mini .view-toggle-container {
+    padding: 0;
+    align-items: center;
+}
+
+.app-container.sidebar-mini .view-toggle-label {
+    display: none;
+}
+
+.app-container.sidebar-mini .toggle-group {
+    flex-direction: column;
+}
+
+.sidebar-toggle {
+    background: rgba(255, 255, 255, 0.05);
+    border: none;
+    color: var(--text-secondary);
+    padding: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: center;
+    transition: var(--transition-fast);
+}
+
+.sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
 }
 
 .top-bar {
@@ -212,7 +260,7 @@ body {
     position: relative;
     display: flex;
     flex-direction: column;
-    scroll-margin-top: 100px; /* 预留顶部栏 70px + 一点间距 */
+    scroll-margin-top: 160px; /* 增加到 160px，彻底避开大搜索框 */
 }
 
 .folder-card:hover {
@@ -320,8 +368,41 @@ body {
     transform: scale(1.05);
 }
 
-.action-btn.favorite.active {
-    color: #ffb800;
+.pagination-btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition-fast);
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-bottom: 6px;
+}
+
+.pagination-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--accent-emerald);
+    color: white;
+}
+
+.pagination-btn.active {
+    background: var(--accent-emerald-glow);
+    border-color: var(--accent-emerald);
+    color: var(--accent-emerald);
+    font-weight: 600;
+}
+
+.pagination-collection-count {
+    font-size: 0.75rem;
+    opacity: 0.6;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 1px 6px;
+    border-radius: 4px;
 }
 
 /* 分页器 */
@@ -460,8 +541,11 @@ body {
     border: 1px solid var(--border-color);
     padding: 30px;
     border-radius: 20px;
-    width: 480px;
+    width: fit-content;
+    min-width: 480px;
     max-width: 90vw;
+    max-height: 85vh; /* 限制高度在视口内 */
+    overflow-y: auto; /* 超出显示滚动条 */
     box-shadow: 0 20px 60px rgba(0,0,0,0.5);
 }
 
@@ -479,9 +563,13 @@ body {
 }
 
 .favorite-label {
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    margin: 16px 0 10px;
+    font-size: 0.9rem;
+    color: var(--text-primary); /* 改为亮白色 */
+    font-weight: 600;
+    margin: 20px 0 12px;
+    display: block;
+    border-left: 3px solid var(--accent-emerald);
+    padding-left: 10px;
 }
 
 .fixed-collections-list {
@@ -515,17 +603,69 @@ body {
 .favorite-collections-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 4px; /* 间距缩小一半 */
 }
 
 .favorite-collection-btn {
     position: relative;
-    padding: 6px 12px;
-    border-radius: 8px;
-    border: none;
+    padding: 6px 12px; /* 稍微缩小内边距更紧凑 */
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.1);
     color: white;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 500;
     cursor: pointer;
+    transition: var(--transition-fast);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 2px; /* 缩小外边距 */
+}
+
+.edit-label-btn {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    background: var(--accent-emerald);
+    color: var(--bg-main);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    opacity: 0;
+    visibility: hidden;
+    transition: var(--transition-fast);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    z-index: 10;
+}
+
+.favorite-collection-btn:hover .edit-label-btn {
+    opacity: 1;
+    visibility: visible;
+}
+
+.edit-label-btn:hover {
+    transform: scale(1.2);
+}
+
+.inline-edit-input {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--accent-emerald);
+    color: white;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 0.9rem;
+    width: 80px;
+    outline: none;
+}
+
+.favorite-collection-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: var(--accent-emerald);
 }
 
 .favorite-remove-icon {

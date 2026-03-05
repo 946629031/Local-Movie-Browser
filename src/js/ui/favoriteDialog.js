@@ -56,9 +56,21 @@ function showFavoriteDialog(folderPath, onUpdate) {
         fixedBtn.onclick = () => {
             const currentCollections = dataManager.favorites.getCollections(folderPath);
             const isCurrentlyInCollection = currentCollections.includes(fixed.name);
+            
             if (isCurrentlyInCollection) {
                 dataManager.favorites.remove(folderPath, fixed.name);
             } else {
+                // 实现互斥逻辑：移除其他的固定分类
+                const otherFixedNames = config.fixedCollections
+                    .map(c => c.name)
+                    .filter(name => name !== fixed.name);
+                
+                otherFixedNames.forEach(name => {
+                    if (currentCollections.includes(name)) {
+                        dataManager.favorites.remove(folderPath, name);
+                    }
+                });
+                
                 dataManager.favorites.add(folderPath, fixed.name);
             }
             showFavoriteDialog(folderPath, onUpdate);
@@ -93,6 +105,44 @@ function showFavoriteDialog(folderPath, onUpdate) {
             btnText.innerText = collection;
             collectionBtn.appendChild(btnText);
             
+            // 小铅笔编辑图标
+            const editIcon = document.createElement('span');
+            editIcon.className = 'edit-label-btn';
+            editIcon.innerHTML = '✏️';
+            editIcon.title = '重命名标签';
+            editIcon.onclick = (e) => {
+                e.stopPropagation();
+                // 变为输入框模式
+                btnText.style.display = 'none';
+                const input = document.createElement('input');
+                input.className = 'inline-edit-input';
+                input.value = collection;
+                collectionBtn.insertBefore(input, btnText);
+                input.focus();
+                input.select();
+                
+                input.onkeydown = (ev) => {
+                    if (ev.key === 'Enter') {
+                        const newName = input.value.trim();
+                        if (newName && newName !== collection) {
+                            const allFolders = require('../fileSystem').getFoldersFromMultiplePaths(config.directoryPaths);
+                            dataManager.favorites.renameCollection(collection, newName, allFolders);
+                            showFavoriteDialog(folderPath, onUpdate);
+                            if (onUpdate) onUpdate();
+                        } else {
+                            showFavoriteDialog(folderPath, onUpdate);
+                        }
+                    } else if (ev.key === 'Escape') {
+                        showFavoriteDialog(folderPath, onUpdate);
+                    }
+                };
+                
+                input.onblur = () => {
+                    showFavoriteDialog(folderPath, onUpdate);
+                };
+            };
+            collectionBtn.appendChild(editIcon);
+
             const count = dataManager.favorites.getCollectionCount(collection);
             if (count > 0) {
                 const countSpan = document.createElement('span');
@@ -182,7 +232,41 @@ function showFavoriteDialog(folderPath, onUpdate) {
             const btnText = document.createElement('span');
             btnText.innerText = collection;
             collectionBtn.appendChild(btnText);
-            
+
+            // 待选区的标签也要有小铅笔
+            const editIcon = document.createElement('span');
+            editIcon.className = 'edit-label-btn';
+            editIcon.innerHTML = '✏️';
+            editIcon.title = '重命名标签';
+            editIcon.onclick = (e) => {
+                e.stopPropagation();
+                btnText.style.display = 'none';
+                const input = document.createElement('input');
+                input.className = 'inline-edit-input';
+                input.value = collection;
+                collectionBtn.insertBefore(input, btnText);
+                input.focus();
+                input.select();
+                
+                input.onkeydown = (ev) => {
+                    if (ev.key === 'Enter') {
+                        const newName = input.value.trim();
+                        if (newName && newName !== collection) {
+                            const allFolders = require('../fileSystem').getFoldersFromMultiplePaths(config.directoryPaths);
+                            dataManager.favorites.renameCollection(collection, newName, allFolders);
+                            showFavoriteDialog(folderPath, onUpdate);
+                            if (onUpdate) onUpdate();
+                        } else {
+                            showFavoriteDialog(folderPath, onUpdate);
+                        }
+                    } else if (ev.key === 'Escape') {
+                        showFavoriteDialog(folderPath, onUpdate);
+                    }
+                };
+                input.onblur = () => showFavoriteDialog(folderPath, onUpdate);
+            };
+            collectionBtn.appendChild(editIcon);
+
             if (count > 0) {
                 const countSpan = document.createElement('span');
                 countSpan.className = 'favorite-collection-count';

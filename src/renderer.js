@@ -179,13 +179,17 @@ function createFolderItem(folder) {
     const actions = document.createElement('div');
     actions.className = 'card-actions';
     
-    // 左侧按钮组 (包含打开和展开)
+    // 左侧主要按钮 (此时仅作占位或后续添加新功能使用)
     const leftGroup = document.createElement('div');
     leftGroup.style.display = 'flex';
     leftGroup.style.gap = '8px';
 
+    // 右侧功能按钮组 (改为包含：打开、点赞、踩、收藏)
+    const rightGroup = document.createElement('div');
+    rightGroup.style.display = 'flex';
+    rightGroup.style.gap = '8px';
 
-    // 打开按钮
+    // 打开按钮 (现在挪到了右侧按钮组的开头)
     const openBtn = document.createElement('button');
     openBtn.className = 'action-btn primary open-btn';
     openBtn.setAttribute('data-folder-path', folder);
@@ -195,12 +199,6 @@ function createFolderItem(folder) {
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
     };
-    leftGroup.appendChild(openBtn);
-    
-    // 右侧按钮组 (点赞、踩、收藏)
-    const rightGroup = document.createElement('div');
-    rightGroup.style.display = 'flex';
-    rightGroup.style.gap = '8px';
 
     const likeBtn = document.createElement('button');
     likeBtn.className = 'action-btn like';
@@ -224,6 +222,8 @@ function createFolderItem(folder) {
         uiComponents.handleFavoriteClick(folder, favBtn);
     };
 
+    // 组合按钮顺序：打开 | 点赞 | 点踩 | 收藏
+    rightGroup.appendChild(openBtn);
     rightGroup.appendChild(likeBtn);
     rightGroup.appendChild(dislikeBtn);
     rightGroup.appendChild(favBtn);
@@ -242,6 +242,7 @@ function displayContent() {
     if (appState.allFolders.length === 0) {
         appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
         fileSystem.saveFoldersToFile(appState.allFolders);
+        dataManager.indexAllFolders(appState.allFolders); // 扫描并索引所有文件夹的元数据
         uiComponents.initSearchBar((keyword) => {
             if (keyword && keyword.trim() !== '') {
                 uiComponents.sortMode = 'default';
