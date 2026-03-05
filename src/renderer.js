@@ -111,13 +111,24 @@ function createFolderItem(folder) {
     if (images.length > 0) {
         previewContainer.className = 'image-preview-container collapsed'; // 默认折叠展示约2行
         
-        // 我们渲染稍多一些（例如50张），由 CSS 控制容器高度
-        // 如果高度超过限制，CSS 的 max-height 和 overflow: hidden 会确保只看到整齐的行
-        images.slice(0, 50).forEach((image, index) => {
+        // 间隔插入 GIF：将 GIF 和普通图片交替排列
+        const gifs = images.filter(img => img.toLowerCase().endsWith('.gif'));
+        const nonGifs = images.filter(img => !img.toLowerCase().endsWith('.gif'));
+        
+        const interleavedImages = [];
+        const maxLen = Math.max(gifs.length, nonGifs.length);
+        for (let i = 0; i < maxLen; i++) {
+            if (i < nonGifs.length) interleavedImages.push(nonGifs[i]);
+            if (i < gifs.length) interleavedImages.push(gifs[i]);
+        }
+        
+        // 我们渲染稍多一些（例如 50 张）
+        interleavedImages.slice(0, 50).forEach((image, index) => {
             const imgElement = document.createElement('img');
             imgElement.src = `file:///${image.replace(/\\/g, '/')}`;
             imgElement.className = 'preview-thumb';
-            imgElement.onclick = () => imageViewer.openImage(images, index);
+            // 使用交错后的列表进行预览，确保查看顺序一致
+            imgElement.onclick = () => imageViewer.openImage(interleavedImages, index);
             previewContainer.appendChild(imgElement);
         });
         card.appendChild(previewContainer);
