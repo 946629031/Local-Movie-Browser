@@ -391,7 +391,7 @@ class UIComponents {
         if (!isFav) {
             dataManager.favorites.add(folderPath, config.defaultCollection);
             buttonElement.innerHTML = '⭐';
-            buttonElement.className = 'favorite-btn favorited';
+            buttonElement.className = 'action-btn favorite active';
             buttonElement.title = '已收藏';
         } else {
             favoriteDialog.showFavoriteDialog(folderPath, () => {
@@ -402,15 +402,14 @@ class UIComponents {
 
     // 更新收藏按钮状态
     updateFavoriteButton(folderPath) {
-        const favoriteButton = document.querySelector(`.favorite-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
+        const favoriteButton = document.querySelector(`.action-btn.favorite[data-folder-path="${CSS.escape(folderPath)}"]`);
         if (favoriteButton) {
             const isFav = dataManager.favorites.isFavorite(folderPath);
-            favoriteButton.innerHTML = isFav ? '⭐' : '☆';
-            favoriteButton.className = isFav ? 'favorite-btn favorited' : 'favorite-btn';
+            favoriteButton.innerHTML = '⭐';
+            favoriteButton.classList.toggle('active', isFav);
             favoriteButton.title = isFav ? '已收藏' : '收藏';
         }
     }
 }
 
 module.exports = new UIComponents();
-

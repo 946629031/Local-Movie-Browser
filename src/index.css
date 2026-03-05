@@ -409,12 +409,17 @@ body {
 
 .action-btn.favorite {
     color: var(--text-muted);
+    filter: grayscale(1); /* 将黄色 Emoji 变灰，形成“未点亮”效果 */
+    opacity: 0.4;
+    transition: all 0.3s ease;
 }
 
 .action-btn.favorite:hover {
     color: var(--accent-emerald);
     border-color: var(--accent-emerald);
     background: rgba(0, 245, 212, 0.05);
+    filter: grayscale(0.2); /* Hover 时稍微恢复一点颜色 */
+    opacity: 0.8;
 }
 
 .action-btn.favorite.active {
@@ -422,6 +427,8 @@ body {
     border-color: rgba(255, 204, 0, 0.3);
     background: rgba(255, 204, 0, 0.1);
     text-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+    filter: grayscale(0); /* 彻底恢复颜色 */
+    opacity: 1;
 }
 
 .action-btn.favorite.active:hover {

@@ -236,7 +236,7 @@ function createFolderItem(folder) {
     const favBtn = document.createElement('button');
     favBtn.className = `action-btn favorite ${isFav ? 'active' : ''}`;
     favBtn.setAttribute('data-folder-path', folder);
-    favBtn.innerHTML = isFav ? '⭐' : '☆';
+    favBtn.innerHTML = '⭐';
     favBtn.onclick = (e) => {
         e.stopPropagation();
         uiComponents.handleFavoriteClick(folder, favBtn);
