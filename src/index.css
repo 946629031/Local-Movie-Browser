@@ -412,17 +412,12 @@ body {
 .pagination-sidebar {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     width: 100%;
 }
 
 .pagination-btn {
-    width: 100%;
-    margin-bottom: 4px;
-}
-
-.pagination-btn {
-    padding: 8px 12px;
+    padding: 6px 12px;
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border-color);
@@ -434,7 +429,7 @@ body {
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    margin-bottom: 6px;
+    margin-bottom: 2px;
 }
 
 .pagination-btn:hover {
