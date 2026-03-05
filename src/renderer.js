@@ -473,8 +473,10 @@ function displayShuffleMode() {
         card.className = `shuffle-card ${item.type}`;
         
         const files = fileSystem.getFilesInFolder(folder);
-        // 优先展示第一张图
-        const thumb = files.images.length > 0 ? files.images[0] : '';
+        // 优先展示 GIF 图
+        let thumb = files.images.find(img => img.toLowerCase().endsWith('.gif'));
+        // 如果没有 GIF，展示第一张图
+        if (!thumb && files.images.length > 0) thumb = files.images[0];
         
         if (thumb) {
             const img = document.createElement('img');
@@ -486,10 +488,32 @@ function displayShuffleMode() {
         const info = document.createElement('div');
         info.className = 'card-info';
         
+        const folderName = path.basename(folder);
         const title = document.createElement('div');
         title.className = 'card-title';
-        title.innerText = path.basename(folder);
+        title.innerText = folderName;
         info.appendChild(title);
+
+        // 鼠标跟随标题提示逻辑
+        let tooltip = document.getElementById('shuffle-title-tooltip');
+        if (!tooltip) {
+            tooltip = document.createElement('div');
+            tooltip.id = 'shuffle-title-tooltip';
+            tooltip.className = 'shuffle-title-tooltip';
+            document.body.appendChild(tooltip);
+        }
+
+        card.onmouseenter = () => {
+            tooltip.innerText = folderName;
+            tooltip.style.opacity = '1';
+        };
+        card.onmousemove = (e) => {
+            tooltip.style.left = (e.clientX + 15) + 'px';
+            tooltip.style.top = (e.clientY + 15) + 'px';
+        };
+        card.onmouseleave = () => {
+            tooltip.style.opacity = '0';
+        };
 
         const interest = dataManager.interest.getInterest(folder);
         if (interest) {
@@ -579,6 +603,13 @@ function showMovieDeepDialog(folderPath) {
     content.style.maxWidth = '90vw';
     content.style.width = '1200px';
     content.style.padding = '0'; // 内部卡片自带padding
+    
+    // 点击内容区外部关闭
+    dialog.onclick = (e) => {
+        if (e.target === dialog) {
+            document.body.removeChild(dialog);
+        }
+    };
     
     const wrapper = document.createElement('div');
     wrapper.style.maxHeight = '80vh';
