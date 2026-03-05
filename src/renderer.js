@@ -282,6 +282,20 @@ function displayContent() {
         }
     } else if (uiComponents.sortMode === 'recent-open') {
         foldersToUse = [...foldersToUse].sort((a, b) => dataManager.openCounts.getLastOpenTime(b) - dataManager.openCounts.getLastOpenTime(a));
+    } else if (uiComponents.sortMode === 'long-time-unopened') {
+        foldersToUse = [...foldersToUse].sort((a, b) => {
+            const openA = dataManager.openCounts.getCount(a);
+            const openB = dataManager.openCounts.getCount(b);
+            
+            // 优先：从未打开过 (openCount === 0)
+            if (openA === 0 && openB > 0) return -1;
+            if (openB === 0 && openA > 0) return 1;
+            
+            // 如果都未打开或都打开过，则按创建时间升序排（越久远越靠前）
+            const timeA = dataManager.utils.getBirthtime(a);
+            const timeB = dataManager.utils.getBirthtime(b);
+            return timeA - timeB;
+        });
     }
     
     appState.totalPages = Math.ceil(foldersToUse.length / config.pagination.foldersPerPage);

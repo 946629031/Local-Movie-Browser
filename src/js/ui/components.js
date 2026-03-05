@@ -108,7 +108,8 @@ class UIComponents {
             { id: 'favorites', text: '⭐ 收藏夹', mode: 'favorites', icon: '⭐' },
             { id: 'default', text: '🏠 默认', mode: 'default', icon: '🏠' },
             { id: 'likes', text: '👍 按点赞', mode: 'likes', icon: '👍' },
-            { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open', icon: '🕒' }
+            { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open', icon: '🕒' },
+            { id: 'long-time-unopened', text: '🏚️ 很久没看', mode: 'long-time-unopened', icon: '🏚️' }
         ];
 
         tabs.forEach(tab => {
@@ -158,43 +159,30 @@ class UIComponents {
 
     // 更新排序tab状态
     updateSortTab() {
-        const favoritesTab = document.getElementById('sort-tab-favorites');
-        const defaultTab = document.getElementById('sort-tab-default');
-        const likesTab = document.getElementById('sort-tab-likes');
-        const recentOpenTab = document.getElementById('sort-tab-recent-open');
+        const tabsMap = {
+            'favorites': document.getElementById('sort-tab-favorites'),
+            'default': document.getElementById('sort-tab-default'),
+            'likes': document.getElementById('sort-tab-likes'),
+            'recent-open': document.getElementById('sort-tab-recent-open'),
+            'long-time-unopened': document.getElementById('sort-tab-long-time-unopened')
+        };
         const likeSortSubTab = document.getElementById('like-sort-sub-tab');
+
+        // 重置所有tab
+        Object.values(tabsMap).forEach(tab => tab && tab.classList.remove('active'));
         
-        if (favoritesTab && defaultTab && likesTab && recentOpenTab) {
-            // 重置所有tab
-            favoritesTab.classList.remove('active');
-            defaultTab.classList.remove('active');
-            likesTab.classList.remove('active');
-            recentOpenTab.classList.remove('active');
-            
-            if (this.sortMode === 'favorites') {
-                favoritesTab.classList.add('active');
-                if (likeSortSubTab) {
-                    likeSortSubTab.style.display = 'none';
-                    likeSortSubTab.classList.remove('flex');
-                }
-            } else if (this.sortMode === 'default') {
-                defaultTab.classList.add('active');
-                if (likeSortSubTab) {
-                    likeSortSubTab.style.display = 'none';
-                    likeSortSubTab.classList.remove('flex');
-                }
-            } else if (this.sortMode === 'recent-open') {
-                recentOpenTab.classList.add('active');
-                if (likeSortSubTab) {
-                    likeSortSubTab.style.display = 'none';
-                    likeSortSubTab.classList.remove('flex');
-                }
+        // 激活当前tab
+        const activeTab = tabsMap[this.sortMode];
+        if (activeTab) activeTab.classList.add('active');
+
+        // 处理点赞排序子菜单显示
+        if (likeSortSubTab) {
+            if (this.sortMode === 'likes') {
+                likeSortSubTab.style.display = 'flex';
+                likeSortSubTab.classList.add('flex');
             } else {
-                likesTab.classList.add('active');
-                if (likeSortSubTab) {
-                    likeSortSubTab.style.display = 'flex';
-                    likeSortSubTab.classList.add('flex');
-                }
+                likeSortSubTab.style.display = 'none';
+                likeSortSubTab.classList.remove('flex');
             }
         }
     }

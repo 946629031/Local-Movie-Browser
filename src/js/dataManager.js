@@ -13,18 +13,21 @@ function getLocalMetadata(folderPath) {
         return _fullCache.get(folderPath);
     }
 
+    let meta = {};
     const metaPath = path.join(folderPath, config.dataFiles.localMetadataFile);
     try {
         if (fs.existsSync(metaPath)) {
             const data = fs.readFileSync(metaPath, 'utf-8');
-            const parsed = JSON.parse(data);
-            _fullCache.set(folderPath, parsed);
-            return parsed;
+            meta = JSON.parse(data);
         }
+        // 注入创建时间用于排序
+        const stats = fs.statSync(folderPath);
+        meta.birthtimeMs = stats.birthtimeMs || stats.ctimeMs;
     } catch (e) {
-        console.error(`读取本地数据失败 [${folderPath}]:`, e);
+        console.error(`读取数据或状态失败 [${folderPath}]:`, e);
     }
-    return {};
+    _fullCache.set(folderPath, meta);
+    return meta;
 }
 
 // 内部辅助函数：保存元数据到本地并更新缓存
@@ -187,6 +190,14 @@ const openCountsManager = {
     }
 };
 
+// 工具方法
+const utilsManager = {
+    getBirthtime(folderPath) {
+        const meta = getLocalMetadata(folderPath);
+        return meta.birthtimeMs || 0;
+    }
+};
+
 // 数据迁移
 function migrateOldData() {
     try {
@@ -233,6 +244,7 @@ module.exports = {
     likes: likesManager,
     dislikes: dislikesManager,
     openCounts: openCountsManager,
+    utils: utilsManager,
     initAllData,
     indexAllFolders // 导出索引函数
 };
