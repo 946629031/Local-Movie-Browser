@@ -117,9 +117,18 @@ function createFolderItem(folder) {
         
         const interleavedImages = [];
         const maxLen = Math.max(gifs.length, nonGifs.length);
+        
+        // 随机设定起始类型：50% 几率以 GIF 开头，50% 几率以普通图开头
+        const startWithGif = gifs.length > 0 && (nonGifs.length === 0 || Math.random() < 0.5);
+        
         for (let i = 0; i < maxLen; i++) {
-            if (i < nonGifs.length) interleavedImages.push(nonGifs[i]);
-            if (i < gifs.length) interleavedImages.push(gifs[i]);
+            if (startWithGif) {
+                if (i < gifs.length) interleavedImages.push(gifs[i]);
+                if (i < nonGifs.length) interleavedImages.push(nonGifs[i]);
+            } else {
+                if (i < nonGifs.length) interleavedImages.push(nonGifs[i]);
+                if (i < gifs.length) interleavedImages.push(gifs[i]);
+            }
         }
         
         // 我们渲染稍多一些（例如 50 张）
