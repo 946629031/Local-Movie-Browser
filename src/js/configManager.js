@@ -28,7 +28,8 @@ const DEFAULT_CONFIG = {
     fixedCollections: [
         { name: '无码', icon: '○', class: 'category-uncensored', text: '无' },
         { name: 'AI去码', icon: '◐', class: 'category-ai-decensored', text: '半' },
-        { name: '有码', icon: '●', class: 'category-censored', text: '有' }
+        { name: '有码', icon: '●', class: 'category-censored', text: '有' },
+        { name: 'd.待删', icon: '🗑️', class: 'category-delete', text: '删' }
     ],
     defaultCollection: '默认收藏夹',
     fileTypes: {
@@ -46,7 +47,25 @@ class ConfigManager {
         try {
             if (fs.existsSync(CONFIG_FILE)) {
                 const data = fs.readFileSync(CONFIG_FILE, 'utf-8');
-                return { ...DEFAULT_CONFIG, ...JSON.parse(data) };
+                const userConfig = JSON.parse(data);
+                
+                // 基础合并
+                const merged = { ...DEFAULT_CONFIG, ...userConfig };
+                
+                // UX 补强：确保新的固定分类能自动同步
+                if (merged.fixedCollections) {
+                    const hasDelete = merged.fixedCollections.some(c => c.name === 'd.待删');
+                    if (!hasDelete) {
+                        merged.fixedCollections.push({ name: 'd.待删', icon: '🗑️', class: 'category-delete', text: '删' });
+                        // 触发一次异步保存
+                        setTimeout(() => {
+                            this.config = merged;
+                            this.save();
+                        }, 0);
+                    }
+                }
+                
+                return merged;
             }
         } catch (e) {
             console.error('加载配置失败:', e);

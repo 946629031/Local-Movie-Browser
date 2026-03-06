@@ -19,11 +19,43 @@ class AppState {
         this.scrollToNextButton = null;
         this.scrollToTopButton = null;
         this.scrollHandler = null;
-        this.toastContainer = null; // 新增：Toast 容器
+        this.toastContainer = null;
+        this.tooltip = null; 
+        this.longTimeUnopenedFolders = []; // 新增：很久没看模式的随机缓存
     }
 }
 
 const appState = new AppState();
+
+// --- UX 增强：Tooltip 提示系统 ---
+function initTooltip() {
+    if (!appState.tooltip) {
+        appState.tooltip = document.createElement('div');
+        appState.tooltip.className = 'custom-tooltip';
+        document.body.appendChild(appState.tooltip);
+        
+        document.addEventListener('mousemove', (e) => {
+            if (appState.tooltip.classList.contains('show')) {
+                appState.tooltip.style.left = e.clientX + 'px';
+                appState.tooltip.style.top = e.clientY + 'px';
+            }
+        });
+    }
+}
+
+function handleTooltipEvents(element, text) {
+    element.addEventListener('mouseenter', () => {
+        initTooltip();
+        appState.tooltip.innerText = text;
+        appState.tooltip.classList.add('show');
+    });
+    
+    element.addEventListener('mouseleave', () => {
+        if (appState.tooltip) {
+            appState.tooltip.classList.remove('show');
+        }
+    });
+}
 
 // --- UX 增强：调皮话语池 ---
 const UX_MESSAGES = {
@@ -147,6 +179,7 @@ uiComponents.initSearchBar((keyword) => {
 
 uiComponents.initPagination(() => {
     appState.currentPage = 0;
+    appState.longTimeUnopenedFolders = []; // 清空随机缓存，实现“点击即洗牌”
     displayContent();
 }, (page) => {
     appState.currentPage = page;
@@ -237,13 +270,29 @@ function createFolderItem(folder) {
     // 卡片头部
     const header = document.createElement('div');
     header.className = 'card-header';
-    header.innerHTML = `
-        <div class="card-title" title="${folderName}">${folderName}</div>
-        <div class="card-meta">
-            <span class="badge">${formattedSize}</span>
-            <span class="badge">${creationTime}</span>
-        </div>
-    `;
+    
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.title = folderName;
+    title.innerText = folderName;
+    header.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+    
+    const sizeBadge = document.createElement('span');
+    sizeBadge.className = 'badge';
+    sizeBadge.innerText = formattedSize;
+    handleTooltipEvents(sizeBadge, '文件夹占用硬盘空间');
+    
+    const timeBadge = document.createElement('span');
+    timeBadge.className = 'badge';
+    timeBadge.innerText = creationTime;
+    handleTooltipEvents(timeBadge, '文件夹在您的电脑上创建的时间');
+    
+    meta.appendChild(sizeBadge);
+    meta.appendChild(timeBadge);
+    header.appendChild(meta);
     card.appendChild(header);
 
     // 图片和视频
@@ -453,6 +502,7 @@ function displayContent() {
                 // 扫描完成后，重新触发 UI 的初始化以刷新侧边栏分类
                 uiComponents.initPagination(() => {
                     appState.currentPage = 0;
+                    appState.longTimeUnopenedFolders = []; // 清空随机缓存
                     displayContent();
                 }, (page) => {
                     appState.currentPage = page;
@@ -501,19 +551,25 @@ function displayContent() {
     } else if (uiComponents.sortMode === 'recent-open') {
         foldersToUse = [...foldersToUse].sort((a, b) => dataManager.openCounts.getLastOpenTime(b) - dataManager.openCounts.getLastOpenTime(a));
     } else if (uiComponents.sortMode === 'long-time-unopened') {
-        foldersToUse = [...foldersToUse].sort((a, b) => {
-            const openA = dataManager.openCounts.getCount(a);
-            const openB = dataManager.openCounts.getCount(b);
+        // 如果缓存为空，则重新生成随机排序
+        if (!appState.longTimeUnopenedFolders || appState.longTimeUnopenedFolders.length === 0) {
+            const neverOpened = foldersToUse.filter(f => dataManager.openCounts.getCount(f) === 0);
+            const opened = foldersToUse.filter(f => dataManager.openCounts.getCount(f) > 0);
             
-            // 优先：从未打开过 (openCount === 0)
-            if (openA === 0 && openB > 0) return -1;
-            if (openB === 0 && openA > 0) return 1;
+            // 随机洗牌从未打开过的
+            const shuffledNever = [...neverOpened].sort(() => Math.random() - 0.5);
             
-            // 如果都未打开或都打开过，则按创建时间升序排（越久远越靠前）
-            const timeA = dataManager.utils.getBirthtime(a);
-            const timeB = dataManager.utils.getBirthtime(b);
-            return timeA - timeB;
-        });
+            // 已打开过的按打开次数排序，次数一样的随机
+            const shuffledOpened = [...opened].sort((a, b) => {
+                const countA = dataManager.openCounts.getCount(a);
+                const countB = dataManager.openCounts.getCount(b);
+                if (countA !== countB) return countA - countB;
+                return Math.random() - 0.5;
+            });
+            
+            appState.longTimeUnopenedFolders = [...shuffledNever, ...shuffledOpened];
+        }
+        foldersToUse = appState.longTimeUnopenedFolders;
     }
     
     appState.totalPages = Math.ceil(foldersToUse.length / config.pagination.foldersPerPage);
@@ -645,8 +701,20 @@ function displayShuffleMode() {
 
     // 获取随机洗牌后的列表
     if (shuffleFolders.length === 0) {
+        if (!appState.allFolders || appState.allFolders.length === 0) {
+            contentDiv.innerHTML = '<div class="empty-state"><h2>尚未发现可推荐的内容</h2><p>请先在设置中添加目录并等待扫描完成。</p></div>';
+            return;
+        }
         shuffleFolders = [...appState.allFolders].sort(() => Math.random() - 0.5);
         shuffleIndex = 0;
+    }
+
+    // 确保悬浮提示元素存在
+    if (!document.getElementById('shuffle-title-tooltip')) {
+        const tooltip = document.createElement('div');
+        tooltip.id = 'shuffle-title-tooltip';
+        tooltip.style.cssText = 'position:fixed; z-index:1000; background:rgba(0,0,0,0.8); color:white; padding:5px 10px; border-radius:4px; pointer-events:none; opacity:0; transition:opacity 0.2s; white-space:nowrap; font-size:12px;';
+        document.body.appendChild(tooltip);
     }
 
     let container = contentDiv.querySelector('.shuffle-container');
@@ -684,8 +752,8 @@ function displayShuffleMode() {
         controls.className = 'shuffle-controls';
 
         const prevNav = document.createElement('button');
-        prevNav.className = 'shuffle-nav-btn';
-        prevNav.innerHTML = '⬅️';
+        prevNav.className = 'shuffle-nav-btn shuffle-prev-btn';
+        prevNav.innerHTML = '‹';
         prevNav.onclick = () => {
             shuffleIndex = (shuffleIndex - 1 + shuffleFolders.length) % shuffleFolders.length;
             displayShuffleMode();
@@ -697,7 +765,6 @@ function displayShuffleMode() {
         interestBtn.onclick = (e) => {
             e.stopPropagation();
             dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
-            // 只刷新当前视图以显示新生成的兴趣标签，不修改索引
             displayShuffleMode();
         };
 
@@ -722,19 +789,22 @@ function displayShuffleMode() {
         };
 
         const nextNav = document.createElement('button');
-        nextNav.className = 'shuffle-nav-btn';
-        nextNav.innerHTML = '➡️';
+        nextNav.className = 'shuffle-nav-btn shuffle-next-btn';
+        nextNav.innerHTML = '›';
         nextNav.onclick = () => {
             shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
             displayShuffleMode();
         };
 
-        controls.appendChild(prevNav);
+        // 将控制按钮放入底部栏
         controls.appendChild(interestBtn);
         controls.appendChild(notInterestBtn);
         controls.appendChild(noImgBtn);
-        controls.appendChild(nextNav);
         container.appendChild(controls);
+
+        // 导航按钮改为绝对定位，作为容器的直接子元素
+        container.appendChild(prevNav);
+        container.appendChild(nextNav);
 
         contentDiv.appendChild(container);
         carousel = container.querySelector('.shuffle-carousel');
@@ -794,7 +864,7 @@ function updateCardContent(card, folder) {
     
     if (thumb) {
         const img = document.createElement('img');
-        img.src = `file://${thumb}`;
+        img.src = `file:///${thumb.replace(/\\/g, '/')}`;
         img.className = 'card-thumb';
         card.appendChild(img);
     }
@@ -807,6 +877,22 @@ function updateCardContent(card, folder) {
     title.className = 'card-title';
     title.innerText = folderName;
     info.appendChild(title);
+
+    const folderSize = fileSystem.getFolderSize(folder);
+    const formattedSize = fileSystem.formatFileSize(folderSize);
+    const creationTime = fileSystem.getFolderCreationTime(folder);
+
+    const sizeTag = document.createElement('div');
+    sizeTag.className = 'info-tag';
+    sizeTag.innerHTML = `📦 ${formattedSize}`;
+    handleTooltipEvents(sizeTag, '这个文件夹占用了多大的硬盘空间');
+    info.appendChild(sizeTag);
+    
+    const timeTag = document.createElement('div');
+    timeTag.className = 'info-tag';
+    timeTag.innerHTML = `🕒 ${creationTime}`;
+    handleTooltipEvents(timeTag, '这是文件夹在您的电脑上创建的时间');
+    info.appendChild(timeTag);
 
     // 提示逻辑
     card.onmouseenter = () => {

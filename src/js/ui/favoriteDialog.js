@@ -3,8 +3,18 @@ const dataManager = require('../dataManager');
 const config = require('../config');
 
 // 显示收藏对话框
-function showFavoriteDialog(folderPath, onUpdate) {
+function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
     const existingDialog = document.querySelector('.favorite-dialog');
+    let pendingValue = '';
+    
+    // 如果没有手动指定值（比如成功创建后想清空），则尝试从旧 DOM 中回收还没确认的文字内容
+    if (manualValue !== null) {
+        pendingValue = manualValue;
+    } else if (existingDialog) {
+        const input = existingDialog.querySelector('.favorite-new-input');
+        if (input) pendingValue = input.value;
+    }
+    
     if (existingDialog) {
         document.body.removeChild(existingDialog);
     }
@@ -290,6 +300,7 @@ function showFavoriteDialog(folderPath, onUpdate) {
     newCollectionInput.type = 'text';
     newCollectionInput.placeholder = '输入新收藏夹名称';
     newCollectionInput.className = 'favorite-new-input';
+    newCollectionInput.value = pendingValue; // 恢复之前的输入内容
     newCollectionDiv.appendChild(newCollectionInput);
     
     const createBtn = document.createElement('button');
@@ -299,10 +310,10 @@ function showFavoriteDialog(folderPath, onUpdate) {
         const collectionName = newCollectionInput.value.trim();
         if (collectionName) {
             dataManager.favorites.add(folderPath, collectionName);
-            showFavoriteDialog(folderPath, onUpdate);
+            // 成功后传入空字符串，显式清空输入框
+            showFavoriteDialog(folderPath, onUpdate, '');
             if (onUpdate) onUpdate();
             showToast(window.getRandomMsg ? window.getRandomMsg('favorite') : '已收藏', 'success');
-            newCollectionInput.value = '';
         }
     };
     newCollectionDiv.appendChild(createBtn);
