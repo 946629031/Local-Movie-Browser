@@ -448,6 +448,60 @@ body {
 }
 
 /* 分页器布局优化 */
+.pagination-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 30px 0 50px;
+    padding: 0 20px;
+}
+
+/* FFMPEG 命令复制栏 - 极致简化版 */
+.ffmpeg-row {
+    margin: 0 20px 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    padding: 2px 0;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+}
+
+.ffmpeg-cmd {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.3; /* 仅隐约可见 */
+    transition: opacity 0.3s;
+}
+
+.ffmpeg-row:hover .ffmpeg-cmd {
+    opacity: 0.8;
+}
+
+.copy-cmd-btn {
+    background: transparent;
+    border: none;
+    color: var(--accent-emerald);
+    padding: 0;
+    cursor: pointer;
+    font-size: 0.65rem;
+    opacity: 0.5;
+    transition: all 0.2s;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.copy-cmd-btn:hover {
+    opacity: 1;
+    text-shadow: 0 0 5px var(--accent-emerald-glow);
+}
+
+/* 分页器布局优化 */
 /* 分页器布局恢复：垂直排列 */
 .pagination-sidebar {
     display: flex;
@@ -844,7 +898,7 @@ body {
 .shuffle-card {
     position: absolute;
     width: 450px;
-    height: 650px; /* 增加卡片高度 */
+    height: 650px;
     transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
     border-radius: 24px;
@@ -855,7 +909,6 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* 移除 animation，通过 JS 在首次进入时添加，或仅保留位移感 */
 }
 
 @keyframes shuffleReveal {
@@ -1021,6 +1074,7 @@ body {
     border-radius: 50px;
     font-size: 0.75rem;
     font-weight: 600;
+    z-index: 20; /* 确保在图片和标题之上 */
 }
 
 .interest-tag.interested {

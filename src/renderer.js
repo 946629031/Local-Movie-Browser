@@ -347,11 +347,14 @@ function createFolderItem(folder) {
         const videosToShow = isList ? videos : videos.slice(0, 2);
         videosToShow.forEach((v, vIndex) => {
             const vName = path.basename(v);
+            const videoContainer = document.createElement('div');
+            videoContainer.style.marginBottom = '2px';
+
             const videoItem = document.createElement('div');
-            videoItem.style.cssText = 'margin-bottom:2px; display:flex; align-items:center; gap:8px;';
+            videoItem.style.cssText = 'display:flex; align-items:center; gap:8px; padding:0 20px;';
             
             const nameSpan = document.createElement('span');
-            nameSpan.style.cssText = 'white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;';
+            nameSpan.style.cssText = 'white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; font-size:0.8rem; color:var(--text-secondary);';
             nameSpan.title = vName;
             nameSpan.textContent = `• ${vName}`;
             videoItem.appendChild(nameSpan);
@@ -366,11 +369,10 @@ function createFolderItem(folder) {
                     const isCollapsed = previewContainer.classList.toggle('collapsed');
                     expandBtn.innerHTML = isCollapsed ? '🔽 展开图库' : '🔼 收起图库';
                     
-                    // 当点击收起时，丝滑滚动回到卡片头部
                     if (isCollapsed) {
                         setTimeout(() => {
                             card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 50); // 给个微小的延迟，让高度变换更自然
+                        }, 50);
                     }
                 };
                 videoItem.appendChild(expandBtn);
@@ -386,8 +388,37 @@ function createFolderItem(folder) {
                 window.openVideo(v);
             };
             videoItem.appendChild(playBtn);
+            videoContainer.appendChild(videoItem);
 
-            videoList.appendChild(videoItem);
+            // FFMPEG 命令复制栏
+            const ext = path.extname(v);
+            const base = path.basename(v, ext);
+            const dir = path.dirname(v);
+            const outputPath = path.join(dir, base + '_剪辑' + ext);
+            const ffmpegCmd = `ffmpeg -ss 00:00:00 -i "${v}" -to 00:37:49 -c copy "${outputPath}"`;
+
+            const cmdRow = document.createElement('div');
+            cmdRow.className = 'ffmpeg-row';
+            
+            const cmdText = document.createElement('span');
+            cmdText.className = 'ffmpeg-cmd';
+            cmdText.textContent = ffmpegCmd;
+            cmdText.title = ffmpegCmd;
+            cmdRow.appendChild(cmdText);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'copy-cmd-btn';
+            copyBtn.innerHTML = '复制切片命令';
+            copyBtn.onclick = (e) => {
+                e.stopPropagation();
+                const { clipboard } = require('electron');
+                clipboard.writeText(ffmpegCmd);
+                showToast('FFMPEG 命令已复制', 'success');
+            };
+            cmdRow.appendChild(copyBtn);
+            videoContainer.appendChild(cmdRow);
+
+            videoList.appendChild(videoContainer);
         });
         card.appendChild(videoList);
     }
@@ -768,7 +799,10 @@ function displayShuffleMode() {
         interestBtn.innerHTML = '❤️ 感兴趣';
         interestBtn.onclick = (e) => {
             e.stopPropagation();
-            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
+            const current = dataManager.interest.getInterest(shuffleFolders[shuffleIndex]);
+            // 如果已经是感兴趣，再次点击则撤销 (设为 null)
+            const newValue = current === 'interested' ? null : 'interested';
+            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], newValue);
             displayShuffleMode();
         };
 
@@ -834,10 +868,12 @@ function displayShuffleMode() {
         const card = slots[item.slotIdx];
         const folder = shuffleFolders[item.idx];
         
-        // 仅在内容变化时重新渲染卡片内部 (优化性能)
-        if (card.dataset.folder !== folder) {
+        // 仅在内容变化或兴趣状态变化时重新渲染卡片内部
+        const currentInterest = dataManager.interest.getInterest(folder);
+        if (card.dataset.folder !== folder || card.dataset.interest !== String(currentInterest)) {
             updateCardContent(card, folder);
             card.dataset.folder = folder;
+            card.dataset.interest = String(currentInterest);
         }
         
         // 【修复】点击事件必须每次都更新映射，因为同一个卡片槽在切换时会从 prev 变成 active
@@ -871,6 +907,20 @@ function updateCardContent(card, folder) {
         img.src = `file:///${thumb.replace(/\\/g, '/')}`;
         img.className = 'card-thumb';
         card.appendChild(img);
+    }
+
+    // 新增：右上角兴趣标志
+    const interest = dataManager.interest.getInterest(folder);
+    if (interest) {
+        const tag = document.createElement('div');
+        tag.className = `interest-tag ${interest}`;
+        const labels = {
+            'interested': '❤️',
+            'not-interested': '💤',
+            'no-image': '🖼️'
+        };
+        tag.innerText = labels[interest] || '';
+        card.appendChild(tag);
     }
 
     const info = document.createElement('div');
@@ -918,16 +968,7 @@ function updateCardContent(card, folder) {
         if (tooltip) tooltip.style.opacity = '0';
     };
 
-    const interest = dataManager.interest.getInterest(folder);
-    if (interest) {
-        const tag = document.createElement('div');
-        tag.className = `interest-tag ${interest}`;
-        let text = '✨ 感兴趣';
-        if (interest === 'not-interested') text = '💤 没兴趣';
-        if (interest === 'no-image') text = '🖼️ 没图片';
-        tag.innerText = text;
-        card.appendChild(tag);
-    }
+
 
     card.appendChild(info);
 }
