@@ -21,7 +21,8 @@ class AppState {
         this.scrollHandler = null;
         this.toastContainer = null;
         this.tooltip = null; 
-        this.longTimeUnopenedFolders = []; // 新增：很久没看模式的随机缓存
+        this.longTimeUnopenedFolders = []; 
+        this.isScanning = false; // 新增：正在扫描状态
     }
 }
 
@@ -452,71 +453,70 @@ function createFolderItem(folder) {
     return card;
 }
 
+// 后台扫描函数
+function startBackgroundScan(isManual = false) {
+    if (appState.isScanning) return;
+    appState.isScanning = true;
+    
+    if (isManual) {
+        showToast('🔄 正在深度整理资源，请稍后...', 'info');
+    }
+
+    // 后台异步执行扫描
+    setTimeout(() => {
+        try {
+            const newFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
+            fileSystem.saveFoldersToFile(newFolders);
+            dataManager.indexAllFolders(newFolders);
+            
+            appState.allFolders = newFolders;
+            appState.isScanning = false;
+            
+            // 只有手动刷新或原结果为空时才弹成功提示
+            if (isManual) {
+                showToast('✅ 扫描完成，全站数据已同步', 'success');
+            }
+            
+            // 静默更新 UI 
+            displayContent();
+        } catch (e) {
+            console.error('后台扫描失败:', e);
+            appState.isScanning = false;
+        }
+    }, 200);
+}
+
 // 显示内容
 function displayContent() {
     const contentDiv = document.getElementById('content');
     
+    // 检查路径配置，如果为空则引导用户设置
+    if (!config.directoryPaths || config.directoryPaths.length === 0) {
+        contentDiv.innerHTML = `
+            <div class="startup-welcome">
+                <div class="empty-state-icon">👋</div>
+                <h2>欢迎使用 Local Movie Browser</h2>
+                <p>您尚未添加任何扫描目录。请点击下方的按钮或侧边栏底部的“软件设置”来开始您的发现之旅。</p>
+                <button class="action-btn primary" style="padding: 12px 30px; font-size: 16px;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
+            </div>
+        `;
+        return;
+    }
+
+    if (appState.allFolders.length === 0) {
+        contentDiv.innerHTML = `
+            <div class="empty-state fade-in">
+                <div class="empty-state-icon">🔍</div>
+                <h2>正在探索资源中...</h2>
+                <p>扫描完成后将自动展示内容，请稍等片刻。</p>
+            </div>
+        `;
+        return;
+    }
+
     // 恢复分页控件显示 (如果是从随机模式切换回来)
     if (uiComponents.paginationDiv) {
         uiComponents.paginationDiv.style.display = 'flex';
-    }
-    
-    if (appState.allFolders.length === 0) {
-        // 检查路径配置，如果为空则引导用户设置
-        if (!config.directoryPaths || config.directoryPaths.length === 0) {
-            contentDiv.innerHTML = `
-                <div class="startup-welcome">
-                    <div class="empty-state-icon">👋</div>
-                    <h2>欢迎使用 Local Movie Browser</h2>
-                    <p>您尚未添加任何扫描目录。请点击下方的按钮或侧边栏底部的“软件设置”来开始您的发现之旅。</p>
-                    <button class="action-btn primary" style="padding: 12px 30px; font-size: 16px;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
-                </div>
-            `;
-            return;
-        }
-
-        // 显示加载遮罩
-        const loading = document.createElement('div');
-        loading.className = 'loading-overlay';
-        loading.innerHTML = `
-            <div class="loading-spinner"></div>
-            <div class="loading-text">正在深层扫描影片资源...</div>
-        `;
-        document.body.appendChild(loading);
-
-        // 为了让 UI 渲染出 Loading，使用 setTimeout
-        setTimeout(() => {
-            appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
-            fileSystem.saveFoldersToFile(appState.allFolders);
-            dataManager.indexAllFolders(appState.allFolders);
-            
-            // 移除加载遮罩并渲染
-            document.body.removeChild(loading);
-            
-            if (appState.allFolders.length === 0) {
-                contentDiv.innerHTML = `
-                    <div class="empty-state fade-in">
-                        <div class="empty-state-icon">🔍</div>
-                        <h2>未发现有效内容</h2>
-                        <p>在指定的目录中没有找到包含影片或图片的文件夹。您可以尝试添加更多路径或重新扫描。</p>
-                        <button class="action-btn primary" style="margin-top: 30px;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 重新检查设置</button>
-                    </div>
-                `;
-            } else {
-                // 扫描完成后，重新触发 UI 的初始化以刷新侧边栏分类
-                uiComponents.initPagination(() => {
-                    appState.currentPage = 0;
-                    appState.longTimeUnopenedFolders = []; // 清空随机缓存
-                    displayContent();
-                }, (page) => {
-                    appState.currentPage = page;
-                    displayContent();
-                });
-                displayContent();
-            }
-        }, 50);
-
-        return;
     }
 
     let foldersToUse = (uiComponents.searchKeyword && uiComponents.searchKeyword.trim() !== '') 
@@ -976,9 +976,30 @@ function showMovieDeepDialog(folderPath) {
     document.body.appendChild(dialog);
 }
 
-// 全局函数（供HTML调用）
+// 全局函数（供外部调用）
 window.openVideo = fileSystem.openVideo;
+window.startRescan = () => startBackgroundScan(true);
 
-// 初始化
+// --- 初始加载流程：秒开机制 ---
+
+// 1. 尝试从缓存文件获取上一次的结果
+try {
+    const fs = require('fs');
+    if (fs.existsSync(config.dataFiles.output)) {
+        const data = fs.readFileSync(config.dataFiles.output, 'utf-8');
+        if (data) {
+            appState.allFolders = data.split('\n').filter(f => f.trim() !== '');
+            dataManager.indexAllFolders(appState.allFolders);
+            console.log(`成功从缓存恢复了 ${appState.allFolders.length} 个文件夹`);
+        }
+    }
+} catch (e) {
+    console.warn('读取启动缓存失败，将触发正常扫描流程');
+}
+
+// 2. 立即启动首次渲染（如果有缓存即秒开，否则显示等待提示）
 displayContent();
+
+// 3. 渲染完成后，立即启动后台扫描以更新数据
+startBackgroundScan(false);
 

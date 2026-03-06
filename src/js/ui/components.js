@@ -450,7 +450,10 @@ class UIComponents {
             <h3>📂 扫描目录管理</h3>
             <p class="settings-hint">应用将递归扫描以下文件夹中的影片和图片。</p>
             <div id="settings-path-list" class="settings-path-list"></div>
-            <button id="add-path-btn" class="action-btn primary" style="margin-top:10px;">➕ 添加扫描目录</button>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button id="add-path-btn" class="action-btn primary" style="flex:1;">➕ 添加扫描目录</button>
+                <button onclick="window.startRescan()" class="action-btn" style="flex:1;">🔄 强制重新扫描</button>
+            </div>
         `;
         body.appendChild(pathSection);
 
