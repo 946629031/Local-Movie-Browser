@@ -1017,3 +1017,105 @@ body {
     transition: opacity 0.2s ease;
 }
 .sidebar::-webkit-scrollbar { display: none; }
+
+/* --- 设置面板专项样式 --- */
+.settings-dialog .favorite-dialog-content {
+    background: linear-gradient(135deg, #1a1a1d 0%, #0a0a0c 100%);
+    border: 1px solid rgba(0, 245, 212, 0.2);
+}
+
+.settings-section h3 {
+    color: var(--accent-emerald);
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    padding-bottom: 8px;
+}
+
+.settings-hint {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-bottom: 12px;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.settings-row label {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+}
+
+.settings-path-item {
+    transition: var(--transition-fast);
+}
+
+.settings-path-item:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.settings-nav-btn {
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding-top: 15px !important;
+}
+
+.settings-nav-btn:hover i {
+    transform: rotate(45deg);
+    transition: transform 0.3s ease;
+}
+
+/* 扫码加载遮罩 */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(15px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 11000;
+}
+
+.loading-spinner {
+    width: 50px;
+    height: 50px;
+    border: 4px solid rgba(0, 245, 212, 0.1);
+    border-top: 4px solid var(--accent-emerald);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 20px;
+    box-shadow: 0 0 15px var(--accent-emerald-glow);
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.loading-text {
+    color: var(--accent-emerald);
+    font-size: 1.1rem;
+    font-weight: 500;
+    letter-spacing: 2px;
+}
+
+
+.settings-input-number {
+    padding-left: 16px !important; /* 覆盖 search-input 的大左间距 */
+    text-align: center;
+}
+
+/* 隐藏数字输入框的微调按钮 (Spin Buttons) */
+.settings-input-number::-webkit-outer-spin-button,
+.settings-input-number::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}

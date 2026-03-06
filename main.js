@@ -1,5 +1,41 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+// 处理获取应用数据目录
+ipcMain.handle('get-user-data-path', () => {
+    return app.getPath('userData');
+});
+
+// 同步版本
+ipcMain.on('get-user-data-path-sync', (event) => {
+    event.returnValue = app.getPath('userData');
+});
+
+
+// 处理文件选择 (如播放器 exe)
+ipcMain.handle('select-file', async (event, currentPath) => {
+    const result = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        defaultPath: currentPath,
+        filters: [{ name: '可执行文件', extensions: ['exe'] }]
+    });
+    if (result.canceled) return null;
+    return result.filePaths[0];
+});
+
+// 处理文件夹选择
+ipcMain.handle('select-folder', async (event, currentPath) => {
+
+
+    const result = await dialog.showOpenDialog({
+        properties: ['openDirectory'],
+        defaultPath: currentPath
+    });
+    if (result.canceled) return null;
+    return result.filePaths[0];
+});
+
 
 
 function createWindow() {
@@ -18,9 +54,12 @@ function createWindow() {
     });
 
     win.loadFile('src/index.html');
-
-    // 打开 DevTools
-    win.webContents.openDevTools();
+    
+    // 仅在开发环境下打开开发者工具
+    if (!app.isPackaged) {
+        win.webContents.openDevTools();
+    }
 }
+
 
 app.whenReady().then(createWindow)

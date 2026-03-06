@@ -1,42 +1,59 @@
-const path = require('path');
+const configManager = require('./configManager');
 
-// 配置常量
+// 导出动态配置
 module.exports = {
-    // 目录路径（支持多个路径）
-    directoryPaths: [
-        'H:\\new',
-        'G:\\new'
-    ],
+    // 动态获取扫描路径
+    get directoryPaths() {
+        return configManager.get('directoryPaths');
+    },
+    set directoryPaths(value) {
+        configManager.set('directoryPaths', value);
+    },
+
+    // 播放器路径
+    get playerPath() {
+        return configManager.get('playerPath');
+    },
+    set playerPath(value) {
+        configManager.set('playerPath', value);
+    },
     
-    // 数据文件路径
+    // 数据文件路径（从 userData 目录获取）
+
     dataFiles: {
-        output: path.join(__dirname, '../folders.txt'),
-        favorites: path.join(__dirname, '../favorites.json'),
-        likes: path.join(__dirname, '../likes.json'),
-        dislikes: path.join(__dirname, '../dislikes.json'),
-        openCounts: path.join(__dirname, '../openCounts.json'),
-        localMetadataFile: '.movie_data.json' // 每个文件夹下的本地数据文件
+        get output() { return configManager.getDataFilePath('folders.txt'); },
+        get favorites() { return configManager.getDataFilePath('favorites.json'); },
+        get likes() { return configManager.getDataFilePath('likes.json'); },
+        get dislikes() { return configManager.getDataFilePath('dislikes.json'); },
+        get openCounts() { return configManager.getDataFilePath('openCounts.json'); },
+        localMetadataFile: '.movie_data.json'
     },
     
     // 分页配置
-    pagination: {
-        foldersPerPage: 10
+    get pagination() {
+        return configManager.get('pagination');
     },
     
     // 文件类型
-    fileTypes: {
-        videos: ['.mp4', '.avi', '.mkv'],
-        images: ['.jpg', '.jpeg', '.png', '.gif']
+    get fileTypes() {
+        return configManager.get('fileTypes');
     },
     
     // 固定收藏夹
-    fixedCollections: [
-        { name: '无码', icon: '○', class: 'category-uncensored', text: '无' },
-        { name: 'AI去码', icon: '◐', class: 'category-ai-decensored', text: '半' },
-        { name: '有码', icon: '●', class: 'category-censored', text: '有' }
-    ],
+    get fixedCollections() {
+        return configManager.get('fixedCollections');
+    },
+    set fixedCollections(value) {
+        configManager.set('fixedCollections', value);
+    },
     
     // 默认收藏夹名称
-    defaultCollection: '默认收藏夹'
-};
+    get defaultCollection() {
+        return configManager.get('defaultCollection');
+    },
 
+    // 暴露保存方法
+    save() {
+        return configManager.save();
+    }
+};

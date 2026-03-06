@@ -28,10 +28,16 @@ function getFoldersFromMultiplePaths(directoryPaths) {
     let allFolders = [];
     directoryPaths.forEach(dirPath => {
         try {
-            const folders = getFolders(dirPath);
-            allFolders = allFolders.concat(folders);
-            console.log(`从 ${dirPath} 扫描到 ${folders.length} 个文件夹`);
+            if (fs.existsSync(dirPath)) {
+                // 将根目录也加入列表
+                allFolders.push(dirPath);
+                
+                const folders = getFolders(dirPath);
+                allFolders = allFolders.concat(folders);
+                console.log(`从 ${dirPath} 扫描到 ${folders.length + 1} 个文件夹`);
+            }
         } catch (error) {
+
             console.error(`扫描路径 ${dirPath} 失败:`, error);
         }
     });
@@ -169,13 +175,22 @@ function openFolder(folder) {
 
 // 打开视频文件
 function openVideo(videoPath) {
-    const command = process.platform === 'win32' ? `start "" "${videoPath}"` : `open "${videoPath}"`;
+    let command;
+    if (config.playerPath) {
+        // 如果设置了自定义播放器，使用自定义播放器打开
+        command = `"${config.playerPath}" "${videoPath}"`;
+    } else {
+        // 否则使用系统默认方式
+        command = process.platform === 'win32' ? `start "" "${videoPath}"` : `open "${videoPath}"`;
+    }
+    
     exec(command, (err) => {
         if (err) {
             console.error('打开视频时出错:', err);
         }
     });
 }
+
 
 // 截断文本（超过指定长度显示...）
 function truncateText(text, maxLength = 100) {

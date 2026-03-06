@@ -24,8 +24,27 @@ class AppState {
 
 const appState = new AppState();
 
-// 初始化数据
+// 初始化数据与 UI
 dataManager.initAllData();
+
+// 预先初始化 UI 组件，确保侧边栏即使无数据也可见
+uiComponents.initSearchBar((keyword) => {
+    if (keyword && keyword.trim() !== '') {
+        uiComponents.sortMode = 'default';
+        uiComponents.selectedCollection = null;
+        uiComponents.updateSortTab();
+    }
+    appState.currentPage = 0;
+    displayContent();
+});
+
+uiComponents.initPagination(() => {
+    appState.currentPage = 0;
+    displayContent();
+}, (page) => {
+    appState.currentPage = page;
+    displayContent();
+});
 
 // 更新点赞按钮
 function updateLikeButton(folderPath) {
@@ -265,25 +284,58 @@ function displayContent() {
     }
     
     if (appState.allFolders.length === 0) {
-        appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
-        fileSystem.saveFoldersToFile(appState.allFolders);
-        dataManager.indexAllFolders(appState.allFolders); // 扫描并索引所有文件夹的元数据
-        uiComponents.initSearchBar((keyword) => {
-            if (keyword && keyword.trim() !== '') {
-                uiComponents.sortMode = 'default';
-                uiComponents.selectedCollection = null;
-                uiComponents.updateSortTab();
+        // 检查路径配置，如果为空则引导用户设置
+        if (!config.directoryPaths || config.directoryPaths.length === 0) {
+            contentDiv.innerHTML = `
+                <div class="startup-welcome">
+                    <h2>👋 欢迎使用 Local Movie Browser</h2>
+                    <p>您尚未添加任何扫描目录。请点击下方的“设置”或侧边栏底部的“软件设置”来开始。</p>
+                    <button class="action-btn primary" style="margin: 20px auto;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
+                </div>
+            `;
+            return;
+        }
+
+        // 显示加载遮罩
+        const loading = document.createElement('div');
+        loading.className = 'loading-overlay';
+        loading.innerHTML = `
+            <div class="loading-spinner"></div>
+            <div class="loading-text">正在深层扫描影片资源...</div>
+        `;
+        document.body.appendChild(loading);
+
+        // 为了让 UI 渲染出 Loading，使用 setTimeout
+        setTimeout(() => {
+            appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
+            fileSystem.saveFoldersToFile(appState.allFolders);
+            dataManager.indexAllFolders(appState.allFolders);
+            
+            // 移除加载遮罩并渲染
+            document.body.removeChild(loading);
+            
+            if (appState.allFolders.length === 0) {
+                contentDiv.innerHTML = `
+                    <div class="startup-welcome">
+                        <h2>🔍 未发现有效内容</h2>
+                        <p>在指定的目录中没有找到包含影片或图片的文件夹。</p>
+                        <button class="action-btn" style="margin: 20px auto;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 重新检查设置</button>
+                    </div>
+                `;
+            } else {
+                // 扫描完成后，重新触发 UI 的初始化以刷新侧边栏分类
+                uiComponents.initPagination(() => {
+                    appState.currentPage = 0;
+                    displayContent();
+                }, (page) => {
+                    appState.currentPage = page;
+                    displayContent();
+                });
+                displayContent();
             }
-            appState.currentPage = 0;
-            displayContent();
-        });
-        uiComponents.initPagination(() => {
-            appState.currentPage = 0;
-            displayContent();
-        }, (page) => {
-            appState.currentPage = page;
-            displayContent();
-        });
+        }, 50);
+
+        return;
     }
 
     let foldersToUse = (uiComponents.searchKeyword && uiComponents.searchKeyword.trim() !== '') 

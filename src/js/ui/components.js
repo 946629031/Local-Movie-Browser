@@ -127,6 +127,14 @@ class UIComponents {
             sidebar.appendChild(btn);
         });
 
+        // 设置按钮 (底部)
+        const settingsBtn = document.createElement('button');
+        settingsBtn.className = 'nav-item settings-nav-btn';
+        settingsBtn.style.marginTop = '20px';
+        settingsBtn.innerHTML = `<i>⚙️</i> <span>软件设置</span>`;
+        settingsBtn.onclick = () => this.showSettingsModal();
+        sidebar.appendChild(settingsBtn);
+
         // 视图切换器
         const toggleContainer = document.createElement('div');
         toggleContainer.className = 'view-toggle-container';
@@ -393,23 +401,229 @@ class UIComponents {
             buttonElement.innerHTML = '⭐';
             buttonElement.className = 'action-btn favorite active';
             buttonElement.title = '已收藏';
-        } else {
-            favoriteDialog.showFavoriteDialog(folderPath, () => {
-                this.updateFavoriteButton(folderPath);
-            });
         }
     }
 
-    // 更新收藏按钮状态
-    updateFavoriteButton(folderPath) {
-        const favoriteButton = document.querySelector(`.action-btn.favorite[data-folder-path="${CSS.escape(folderPath)}"]`);
-        if (favoriteButton) {
-            const isFav = dataManager.favorites.isFavorite(folderPath);
-            favoriteButton.innerHTML = '⭐';
-            favoriteButton.classList.toggle('active', isFav);
-            favoriteButton.title = isFav ? '已收藏' : '收藏';
+    // --- 设置面板相关实现 ---
+    
+    showSettingsModal() {
+        const dialog = document.createElement('div');
+        dialog.className = 'favorite-dialog settings-dialog';
+        dialog.id = 'settingsModal';
+        
+        const content = document.createElement('div');
+        content.className = 'favorite-dialog-content settings-content';
+        content.style.maxWidth = '800px';
+        content.style.width = '90vw';
+
+        const header = document.createElement('div');
+        header.className = 'dialog-header';
+        header.innerHTML = `<h2>⚙️ 软件设置</h2>`;
+        content.appendChild(header);
+
+        const body = document.createElement('div');
+        body.className = 'dialog-body';
+        body.style.padding = '20px';
+        body.style.maxHeight = '70vh';
+        body.style.overflowY = 'auto';
+
+        // 1. 扫描路径管理
+        const pathSection = document.createElement('div');
+        pathSection.className = 'settings-section';
+        pathSection.innerHTML = `
+            <h3>📂 扫描目录管理</h3>
+            <p class="settings-hint">应用将递归扫描以下文件夹中的影片和图片。</p>
+            <div id="settings-path-list" class="settings-path-list"></div>
+            <button id="add-path-btn" class="action-btn primary" style="margin-top:10px;">➕ 添加扫描目录</button>
+        `;
+        body.appendChild(pathSection);
+
+        // 2. 显示设置
+        const displaySection = document.createElement('div');
+        displaySection.className = 'settings-section';
+        displaySection.style.marginTop = '30px';
+        displaySection.innerHTML = `
+            <h3>🖥️ 显示设置</h3>
+            <div class="settings-row">
+                <label>每页显示文件夹数量:</label>
+                <input type="number" id="setting-page-size" value="${config.pagination.foldersPerPage}" min="1" max="100" class="search-input settings-input-number" style="width:100px;">
+            </div>
+            <div class="settings-row" style="margin-top:10px;">
+                <label>外部播放器路径:</label>
+                <div style="display:flex; flex:1; gap:10px; align-items:center;">
+                    <input type="text" id="setting-player-path" value="${config.playerPath || ''}" class="search-input" readonly placeholder="默认系统自带播放器" style="flex:1;">
+                    <button id="select-player-btn" class="action-btn" style="padding:4px 12px; font-size:12px;">选择 .exe</button>
+                    <button id="clear-player-btn" class="action-btn dislike" style="padding:4px 12px; font-size:12px;">清除</button>
+                </div>
+            </div>
+            <p class="settings-hint" style="margin-top:5px;">留空则使用 Windows 默认关联的播放器打开视频。</p>
+        `;
+        body.appendChild(displaySection);
+
+        // 3. 分类标签设置
+        const categorySection = document.createElement('div');
+        categorySection.className = 'settings-section';
+        categorySection.style.marginTop = '30px';
+        categorySection.innerHTML = `
+            <h3>🏷️ 分类标签设置</h3>
+            <p class="settings-hint">修改预设的快捷分类名称。</p>
+            <div id="settings-category-list" class="settings-category-list"></div>
+        `;
+        body.appendChild(categorySection);
+
+        content.appendChild(body);
+
+        // 底部按钮
+        const footer = document.createElement('div');
+        footer.className = 'dialog-footer';
+        footer.style.display = 'flex';
+        footer.style.justifyContent = 'flex-end';
+        footer.style.gap = '12px';
+        footer.style.padding = '20px';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.className = 'action-btn primary';
+        saveBtn.innerText = '确认保存';
+        saveBtn.onclick = () => {
+            this.saveAllSettings(dialog);
+        };
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'action-btn';
+        cancelBtn.innerText = '取消';
+        cancelBtn.onclick = () => document.body.removeChild(dialog);
+
+        footer.appendChild(cancelBtn);
+        footer.appendChild(saveBtn);
+        content.appendChild(footer);
+
+        dialog.appendChild(content);
+        document.body.appendChild(dialog);
+
+        // 初始渲染列表
+        this.renderSettingsPathList();
+        this.renderSettingsCategoryList();
+
+        // 绑定添加路径事件
+        document.getElementById('add-path-btn').onclick = async () => {
+            const { ipcRenderer } = require('electron');
+            const newPath = await ipcRenderer.invoke('select-folder');
+            if (newPath) {
+                const paths = [...config.directoryPaths];
+                if (!paths.includes(newPath)) {
+                    paths.push(newPath);
+                    config.directoryPaths = paths;
+                    this.renderSettingsPathList();
+                }
+            }
+        };
+
+        // 绑定播放器选择事件
+        document.getElementById('select-player-btn').onclick = async () => {
+            const { ipcRenderer } = require('electron');
+            const currentPath = document.getElementById('setting-player-path').value;
+            const newPath = await ipcRenderer.invoke('select-file', currentPath);
+            if (newPath) {
+                document.getElementById('setting-player-path').value = newPath;
+            }
+        };
+
+        document.getElementById('clear-player-btn').onclick = () => {
+            document.getElementById('setting-player-path').value = '';
+        };
+    }
+
+    renderSettingsPathList() {
+        const listContainer = document.getElementById('settings-path-list');
+        if (!listContainer) return;
+        listContainer.innerHTML = '';
+        
+        const paths = config.directoryPaths || [];
+        if (paths.length === 0) {
+            listContainer.innerHTML = '<div style="color:#888; padding:10px;">尚未添加任何扫描目录</div>';
         }
+
+        paths.forEach((p, index) => {
+            const item = document.createElement('div');
+            item.className = 'settings-path-item';
+            item.style.cssText = 'display:flex; align-items:center; gap:10px; padding:8px; background:rgba(255,255,255,0.05); margin-bottom:5px; border-radius:4px;';
+            item.innerHTML = `
+                <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${p}">${p}</span>
+                <button class="action-btn" style="padding:2px 8px; font-size:12px;">修改</button>
+                <button class="action-btn dislike" style="padding:2px 8px; font-size:12px;">删除</button>
+            `;
+            
+            // 修改
+            item.querySelectorAll('button')[0].onclick = async () => {
+                const { ipcRenderer } = require('electron');
+                const newPath = await ipcRenderer.invoke('select-folder', p);
+                if (newPath && newPath !== p) {
+                    const paths = [...config.directoryPaths];
+                    paths[index] = newPath;
+                    config.directoryPaths = paths;
+                    this.renderSettingsPathList();
+                }
+            };
+            
+            // 删除
+            item.querySelectorAll('button')[1].onclick = () => {
+                const paths = [...config.directoryPaths];
+                paths.splice(index, 1);
+                config.directoryPaths = paths;
+                this.renderSettingsPathList();
+            };
+            
+            listContainer.appendChild(item);
+        });
+    }
+
+    renderSettingsCategoryList() {
+        const listContainer = document.getElementById('settings-category-list');
+        if (!listContainer) return;
+        listContainer.innerHTML = '';
+
+        config.fixedCollections.forEach((cat, index) => {
+            const row = document.createElement('div');
+            row.className = 'settings-row';
+            row.style.marginBottom = '10px';
+            row.innerHTML = `
+                <span>${cat.icon} 分类名:</span>
+                <input type="text" value="${cat.name}" class="search-input cat-input" data-index="${index}" style="width:150px; margin-left:10px;">
+            `;
+            listContainer.appendChild(row);
+        });
+    }
+
+    saveAllSettings(dialog) {
+        // 1. 保存分页
+        const pageSize = parseInt(document.getElementById('setting-page-size').value);
+        if (pageSize > 0) {
+            config.pagination.foldersPerPage = pageSize;
+        }
+
+        // 2. 保存分类名
+        const catInputs = document.querySelectorAll('.cat-input');
+        const newCats = [...config.fixedCollections];
+        catInputs.forEach(input => {
+            const idx = parseInt(input.dataset.index);
+            newCats[idx].name = input.value;
+        });
+        config.fixedCollections = newCats;
+
+        // 3. 保存播放器路径
+        const playerPath = document.getElementById('setting-player-path').value;
+        config.playerPath = playerPath;
+
+        // 保存到文件 (config.js 会自动保存通过 setter)
+        config.save();
+
+        // 关闭弹窗并刷新主界面
+        document.body.removeChild(dialog);
+        
+        // 强制重新加载
+        location.reload(); 
     }
 }
+
 
 module.exports = new UIComponents();
