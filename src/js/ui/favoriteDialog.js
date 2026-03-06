@@ -75,7 +75,7 @@ function showFavoriteDialog(folderPath, onUpdate) {
             }
             showFavoriteDialog(folderPath, onUpdate);
             if (onUpdate) onUpdate();
-            showToast('收藏状态已更新', 'success');
+            showToast(window.getRandomMsg ? window.getRandomMsg('favorite') : '收藏成功', 'success');
         };
         
         fixedCollectionsList.appendChild(fixedBtn);
@@ -301,7 +301,7 @@ function showFavoriteDialog(folderPath, onUpdate) {
             dataManager.favorites.add(folderPath, collectionName);
             showFavoriteDialog(folderPath, onUpdate);
             if (onUpdate) onUpdate();
-            showToast(`已创建并加入: ${collectionName}`, 'success');
+            showToast(window.getRandomMsg ? window.getRandomMsg('favorite') : '已收藏', 'success');
             newCollectionInput.value = '';
         }
     };

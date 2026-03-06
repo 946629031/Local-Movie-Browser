@@ -25,6 +25,43 @@ class AppState {
 
 const appState = new AppState();
 
+// --- UX 增强：调皮话语池 ---
+const UX_MESSAGES = {
+    like: [
+        "眼光真不错，这片子我也爱看！😎",
+        "好评收到！我也觉得这电影封神了。✨",
+        "这就帮您贴上好片标签，嘿嘿。🚀",
+        "心有灵犀啊，这就是我们要找的！🎬",
+        "点赞成功！这就去给它打个大红花。🌹"
+    ],
+    dislike: [
+        "没关系，烂片这就给您屏蔽掉！🗑️",
+        "这种片子确实不配占据您的视野。🤮",
+        "懂了懂了，以后尽量少推这种。🚫",
+        "哎呀，辣眼睛！这就帮您记仇了。😡",
+        "撤退！这电影不看也罢。💨"
+    ],
+    favorite: [
+        "明白，已经在您的私人宝库里放好了！🏰",
+        "这就是您的心头好了吧？已记录。📒",
+        "收藏成功！下次找它一秒钟的事。⭐",
+        "这文件夹真有牌面，进收藏夹啦！💎",
+        "宝藏发现！这就帮您存进保险箱。🔐"
+    ],
+    open: [
+        "冲冲冲！这部片子真的绝。🔥",
+        "文件夹已为您搬开，请进！🚪",
+        "准备好零食，电影要开始啦。🍿",
+        "这就为您直达现场！🎬",
+        "动作真快！文件夹已闪现。⚡"
+    ]
+};
+
+function getRandomMsg(type) {
+    const messages = UX_MESSAGES[type];
+    return messages[Math.floor(Math.random() * messages.length)];
+}
+
 // --- UX 增强：Toast 提示系统 ---
 function showToast(message, type = 'info') {
     if (!appState.toastContainer) {
@@ -33,6 +70,12 @@ function showToast(message, type = 'info') {
         document.body.appendChild(appState.toastContainer);
     }
     
+    // 限制最多显示数量（例如 2 个）
+    const maxToasts = 2;
+    while (appState.toastContainer.children.length >= maxToasts) {
+        appState.toastContainer.removeChild(appState.toastContainer.firstChild);
+    }
+
     const toast = document.createElement('div');
     toast.className = 'toast-item';
     const icon = type === 'success' ? '✅' : (type === 'error' ? '❌' : 'ℹ️');
@@ -44,10 +87,10 @@ function showToast(message, type = 'info') {
     setTimeout(() => {
         toast.classList.add('out');
         setTimeout(() => {
-            if (toast.parentNode) {
+            if (toast.parentNode === appState.toastContainer) {
                 appState.toastContainer.removeChild(toast);
             }
-        }, 300);
+        }, 400); // 增加动画预留时间
     }, 3000);
 }
 
@@ -153,7 +196,7 @@ function likeFolder(folderPath, event) {
     if (event) event.stopPropagation();
     dataManager.likes.increment(folderPath);
     updateLikeButton(folderPath);
-    showToast(`已点赞：${path.basename(folderPath)}`, 'success');
+    showToast(getRandomMsg('like'), 'success');
 }
 
 // 点踩文件夹
@@ -161,7 +204,7 @@ function dislikeFolder(folderPath, event) {
     if (event) event.stopPropagation();
     dataManager.dislikes.increment(folderPath);
     updateDislikeButton(folderPath);
-    showToast(`已点踩：${path.basename(folderPath)}`);
+    showToast(getRandomMsg('dislike'));
 }
 
 // 创建文件夹项 (兼容网格与列表)
@@ -179,12 +222,16 @@ function createFolderItem(folder) {
     // UX 增强：卡片在创建时应用渐入效果
     card.classList.add('fade-in');
     
-    // UX 增强：双击卡片直接打开文件夹
-    card.ondblclick = () => {
+    // UX 增强：双击卡片直接打开文件夹 (排除按钮点击)
+    card.ondblclick = (e) => {
+        // 如果点到了按钮或按钮内的元素，不触发打开操作
+        if (e.target.closest('.action-btn')) {
+            return;
+        }
         dataManager.openCounts.increment(folder);
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
-        showToast(`已为您打开：${folderName}`, 'success');
+        showToast(getRandomMsg('open'), 'success');
     };
 
     // 卡片头部
@@ -314,7 +361,7 @@ function createFolderItem(folder) {
         dataManager.openCounts.increment(folder);
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
-        showToast(`已打开文件夹`, 'success');
+        showToast(getRandomMsg('open'), 'success');
     };
 
     const likeBtn = document.createElement('button');
@@ -366,9 +413,10 @@ function displayContent() {
         if (!config.directoryPaths || config.directoryPaths.length === 0) {
             contentDiv.innerHTML = `
                 <div class="startup-welcome">
-                    <h2>👋 欢迎使用 Local Movie Browser</h2>
-                    <p>您尚未添加任何扫描目录。请点击下方的“设置”或侧边栏底部的“软件设置”来开始。</p>
-                    <button class="action-btn primary" style="margin: 20px auto;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
+                    <div class="empty-state-icon">👋</div>
+                    <h2>欢迎使用 Local Movie Browser</h2>
+                    <p>您尚未添加任何扫描目录。请点击下方的按钮或侧边栏底部的“软件设置”来开始您的发现之旅。</p>
+                    <button class="action-btn primary" style="padding: 12px 30px; font-size: 16px;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
                 </div>
             `;
             return;
