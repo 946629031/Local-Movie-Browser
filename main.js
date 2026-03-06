@@ -40,8 +40,8 @@ ipcMain.handle('select-folder', async (event, currentPath) => {
 
 function createWindow() {
     const win = new BrowserWindow({
-        width: 800,
-        height: 600,
+        width: 1600,
+        height: 960,
         webPreferences: {
             preload: path.join(__dirname, 'src/renderer.js'),
             // contextIsolation: true,
