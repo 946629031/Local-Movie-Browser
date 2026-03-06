@@ -397,11 +397,27 @@ class UIComponents {
         const isFav = dataManager.favorites.isFavorite(folderPath);
         
         if (!isFav) {
+            // 如果未收藏，点击直接加入默认收藏夹
             dataManager.favorites.add(folderPath, config.defaultCollection);
-            buttonElement.innerHTML = '⭐';
-            buttonElement.className = 'action-btn favorite active';
-            buttonElement.title = '已收藏';
+            this.updateFavoriteButton(folderPath);
+        } else {
+            // 如果已收藏，再次点击打开详细对话框（打标签/移动分类）
+            favoriteDialog.showFavoriteDialog(folderPath, () => {
+                this.updateFavoriteButton(folderPath);
+            });
         }
+    }
+
+    // 更新收藏按钮状态
+    updateFavoriteButton(folderPath) {
+        // 在网格中查找并更新按钮
+        const buttons = document.querySelectorAll(`.action-btn.favorite[data-folder-path="${CSS.escape(folderPath)}"]`);
+        buttons.forEach(btn => {
+            const isFav = dataManager.favorites.isFavorite(folderPath);
+            btn.innerHTML = '⭐';
+            btn.classList.toggle('active', isFav);
+            btn.title = isFav ? '已收藏' : '收藏';
+        });
     }
 
     // --- 设置面板相关实现 ---
