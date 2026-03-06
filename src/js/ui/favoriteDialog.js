@@ -320,15 +320,6 @@ function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
     
     dialogContent.appendChild(newCollectionDiv);
     
-    // 关闭按钮
-    const closeBtn = document.createElement('button');
-    closeBtn.innerText = '关闭';
-    closeBtn.className = 'favorite-close-btn';
-    closeBtn.onclick = () => {
-        document.body.removeChild(dialog);
-    };
-    dialogContent.appendChild(closeBtn);
-    
     dialog.onclick = (e) => {
         if (e.target === dialog) {
             document.body.removeChild(dialog);

@@ -622,6 +622,7 @@ body {
     justify-content: center;
     align-items: center;
     z-index: 10002;
+    overflow: hidden; /* 核心：防止弹窗产生多余滚动条 */
 }
 
 .favorite-dialog-content {
@@ -632,9 +633,27 @@ body {
     width: fit-content;
     min-width: 480px;
     max-width: 90vw;
-    max-height: 85vh; /* 限制高度在视口内 */
-    overflow-y: auto; /* 超出显示滚动条 */
+    max-height: 90vh; /* 提升高度到 90% */
+    overflow-y: auto; 
+    overflow-x: hidden; /* 消除横向滚动条 */
     box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.detail-dialog {
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+.detail-dialog .folder-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+}
+
+.detail-wrapper::-webkit-scrollbar {
+    width: 6px;
 }
 
 .favorite-dialog-content h3 {

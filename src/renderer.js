@@ -379,7 +379,11 @@ function createFolderItem(folder) {
             playBtn.className = 'action-btn';
             playBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
             playBtn.textContent = '播放';
-            playBtn.onclick = () => window.openVideo(v);
+            playBtn.onclick = () => {
+                dataManager.openCounts.increment(folder);
+                updateOpenButton(folder);
+                window.openVideo(v);
+            };
             videoItem.appendChild(playBtn);
 
             videoList.appendChild(videoItem);
@@ -936,10 +940,10 @@ function showMovieDeepDialog(folderPath) {
     dialog.className = 'favorite-dialog';
     
     const content = document.createElement('div');
-    content.className = 'favorite-dialog-content';
+    content.className = 'favorite-dialog-content detail-dialog';
     content.style.maxWidth = '90vw';
-    content.style.width = '1200px';
-    content.style.padding = '0'; // 内部卡片自带padding
+    content.style.width = '1100px';
+    content.style.padding = '0'; 
     
     // 点击内容区外部关闭
     dialog.onclick = (e) => {
@@ -949,9 +953,10 @@ function showMovieDeepDialog(folderPath) {
     };
     
     const wrapper = document.createElement('div');
-    wrapper.style.maxHeight = '80vh';
+    wrapper.className = 'detail-wrapper';
+    wrapper.style.maxHeight = '90vh';
     wrapper.style.overflowY = 'auto';
-    wrapper.style.padding = '30px';
+    wrapper.style.padding = '20px';
 
     const folderItem = createFolderItem(folderPath);
     
@@ -966,15 +971,7 @@ function showMovieDeepDialog(folderPath) {
 
     wrapper.appendChild(folderItem);
     
-    const closeBtn = document.createElement('button');
-    closeBtn.innerText = '关闭详情';
-    closeBtn.className = 'favorite-close-btn';
-    closeBtn.style.margin = '20px';
-    closeBtn.style.width = 'calc(100% - 40px)';
-    closeBtn.onclick = () => document.body.removeChild(dialog);
-
     content.appendChild(wrapper);
-    content.appendChild(closeBtn);
     dialog.appendChild(content);
     document.body.appendChild(dialog);
 }
