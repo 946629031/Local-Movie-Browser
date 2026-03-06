@@ -633,11 +633,13 @@ class UIComponents {
         // 保存到文件 (config.js 会自动保存通过 setter)
         config.save();
 
-        // 关闭弹窗并刷新主界面
-        document.body.removeChild(dialog);
-        
-        // 强制重新加载
-        location.reload(); 
+        showToast('设置已成功保存，正在重新加载...', 'success');
+
+        // 关闭弹窗并稍后刷新主界面
+        setTimeout(() => {
+            document.body.removeChild(dialog);
+            location.reload(); 
+        }, 800);
     }
 }
 

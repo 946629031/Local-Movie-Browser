@@ -19,10 +19,74 @@ class AppState {
         this.scrollToNextButton = null;
         this.scrollToTopButton = null;
         this.scrollHandler = null;
+        this.toastContainer = null; // 新增：Toast 容器
     }
 }
 
 const appState = new AppState();
+
+// --- UX 增强：Toast 提示系统 ---
+function showToast(message, type = 'info') {
+    if (!appState.toastContainer) {
+        appState.toastContainer = document.createElement('div');
+        appState.toastContainer.className = 'toast-container';
+        document.body.appendChild(appState.toastContainer);
+    }
+    
+    const toast = document.createElement('div');
+    toast.className = 'toast-item';
+    const icon = type === 'success' ? '✅' : (type === 'error' ? '❌' : 'ℹ️');
+    toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+    
+    appState.toastContainer.appendChild(toast);
+    
+    // 3秒后自动淡出并移除
+    setTimeout(() => {
+        toast.classList.add('out');
+        setTimeout(() => {
+            if (toast.parentNode) {
+                appState.toastContainer.removeChild(toast);
+            }
+        }, 300);
+    }, 3000);
+}
+
+// 导出到全局供其他模块调用
+window.showToast = showToast;
+
+// --- UX 增强：全局键盘快捷键 ---
+window.addEventListener('keydown', (e) => {
+    // 1. ESC 关闭所有弹出层
+    if (e.key === 'Escape') {
+        const modal = document.querySelector('.image-modal, .favorite-dialog');
+        if (modal) {
+            // 如果有特定的关闭逻辑则调用，否则直接移除
+            if (modal.classList.contains('image-modal')) {
+                imageViewer.closeImageModal();
+            } else {
+                document.body.removeChild(modal);
+            }
+            showToast('已关闭弹窗');
+        }
+    }
+    
+    // 2. 方向键翻页 (仅在主列表模式且无弹窗时生效)
+    if (!document.querySelector('.image-modal, .favorite-dialog, .settings-dialog')) {
+        if (e.key === 'ArrowLeft') {
+            if (appState.currentPage > 0) {
+                appState.currentPage--;
+                displayContent();
+                showToast(`跳转至第 ${appState.currentPage + 1} 页`);
+            }
+        } else if (e.key === 'ArrowRight') {
+            if (appState.currentPage < appState.totalPages - 1) {
+                appState.currentPage++;
+                displayContent();
+                showToast(`跳转至第 ${appState.currentPage + 1} 页`);
+            }
+        }
+    }
+});
 
 // 初始化数据与 UI
 dataManager.initAllData();
@@ -89,6 +153,7 @@ function likeFolder(folderPath, event) {
     if (event) event.stopPropagation();
     dataManager.likes.increment(folderPath);
     updateLikeButton(folderPath);
+    showToast(`已点赞：${path.basename(folderPath)}`, 'success');
 }
 
 // 点踩文件夹
@@ -96,6 +161,7 @@ function dislikeFolder(folderPath, event) {
     if (event) event.stopPropagation();
     dataManager.dislikes.increment(folderPath);
     updateDislikeButton(folderPath);
+    showToast(`已点踩：${path.basename(folderPath)}`);
 }
 
 // 创建文件夹项 (兼容网格与列表)
@@ -109,6 +175,17 @@ function createFolderItem(folder) {
     const folderSize = fileSystem.getFolderSize(folder);
     const formattedSize = fileSystem.formatFileSize(folderSize);
     const openCount = dataManager.openCounts.getCount(folder);
+
+    // UX 增强：卡片在创建时应用渐入效果
+    card.classList.add('fade-in');
+    
+    // UX 增强：双击卡片直接打开文件夹
+    card.ondblclick = () => {
+        dataManager.openCounts.increment(folder);
+        updateOpenButton(folder);
+        fileSystem.openFolder(folder);
+        showToast(`已为您打开：${folderName}`, 'success');
+    };
 
     // 卡片头部
     const header = document.createElement('div');
@@ -237,6 +314,7 @@ function createFolderItem(folder) {
         dataManager.openCounts.increment(folder);
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
+        showToast(`已打开文件夹`, 'success');
     };
 
     const likeBtn = document.createElement('button');
@@ -316,10 +394,11 @@ function displayContent() {
             
             if (appState.allFolders.length === 0) {
                 contentDiv.innerHTML = `
-                    <div class="startup-welcome">
-                        <h2>🔍 未发现有效内容</h2>
-                        <p>在指定的目录中没有找到包含影片或图片的文件夹。</p>
-                        <button class="action-btn" style="margin: 20px auto;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 重新检查设置</button>
+                    <div class="empty-state fade-in">
+                        <div class="empty-state-icon">🔍</div>
+                        <h2>未发现有效内容</h2>
+                        <p>在指定的目录中没有找到包含影片或图片的文件夹。您可以尝试添加更多路径或重新扫描。</p>
+                        <button class="action-btn primary" style="margin-top: 30px;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 重新检查设置</button>
                     </div>
                 `;
             } else {
