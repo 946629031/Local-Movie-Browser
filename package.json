@@ -31,11 +31,11 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": true,
-      "allowToChangeInstallationDirectory": false,
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Local Movie Browser"
+      "shortcutName": "本地视频浏览器"
     },
     "files": [
       "main.js",
