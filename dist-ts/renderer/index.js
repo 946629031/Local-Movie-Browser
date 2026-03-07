@@ -178,7 +178,7 @@ class AppState {
                 card.className = `shuffle-card ${classes[i]}`;
                 if (classes[i] === 'active') {
                     card.onclick = () => {
-                        window.electronAPI.shell.openPath(folder);
+                        this.showCardModal(folder);
                         dataManager_1.dataManager.openCounts.increment(folder);
                     };
                 }
@@ -292,6 +292,11 @@ class AppState {
         await this.loadPreviews(folder, card);
         const actions = document.createElement('div');
         actions.className = 'card-actions';
+        // 右对齐操作按钮
+        actions.style.display = 'flex';
+        actions.style.justifyContent = 'flex-end';
+        actions.style.gap = '8px';
+        actions.style.padding = '12px 20px';
         const openBtn = document.createElement('button');
         openBtn.className = 'action-btn primary';
         openBtn.innerHTML = `📂 打开 <span class="open-count">${dataManager_1.dataManager.openCounts.getCount(folder)}</span>`;
@@ -354,19 +359,86 @@ class AppState {
         if (videos.length > 0) {
             const videoList = document.createElement('div');
             videoList.className = 'video-list';
-            videoList.style.padding = '10px';
+            videoList.style.padding = '10px 20px';
             videos.slice(0, 2).forEach(v => {
+                const wrapper = document.createElement('div');
+                wrapper.style.marginBottom = '8px';
                 const btn = document.createElement('button');
                 btn.className = 'action-btn';
                 btn.style.width = '100%';
-                btn.style.marginTop = '4px';
                 btn.style.justifyContent = 'flex-start';
                 btn.innerText = `🎬 ${v.split('/').pop()}`;
                 btn.onclick = () => fileSystem.openVideo(v);
-                videoList.appendChild(btn);
+                wrapper.appendChild(btn);
+                // 添加 ffmpeg 命令
+                const cmdRow = document.createElement('div');
+                cmdRow.className = 'ffmpeg-row';
+                const cmdText = document.createElement('div');
+                cmdText.className = 'ffmpeg-cmd';
+                const folderName = folder.split('/').pop() || '';
+                const cmdString = `ffmpeg -ss 00:00:00 -i "${v.replace(/\\/g, '/')}" -vframes 1 -q:v 2 "${folderName}_preview.jpg"`;
+                cmdText.innerText = cmdString;
+                cmdText.title = cmdString;
+                const copyBtn = document.createElement('button');
+                copyBtn.className = 'copy-cmd-btn';
+                copyBtn.innerText = '复制片段命令';
+                copyBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    navigator.clipboard.writeText(cmdString);
+                    const originalText = copyBtn.innerText;
+                    copyBtn.innerText = '已复制!';
+                    setTimeout(() => copyBtn.innerText = originalText, 1500);
+                };
+                cmdRow.appendChild(cmdText);
+                cmdRow.appendChild(copyBtn);
+                wrapper.appendChild(cmdRow);
+                videoList.appendChild(wrapper);
             });
             card.appendChild(videoList);
         }
+    }
+    async showCardModal(folder) {
+        // 创建模态框容器
+        const modalOverlay = document.createElement('div');
+        modalOverlay.style.position = 'fixed';
+        modalOverlay.style.top = '0';
+        modalOverlay.style.left = '0';
+        modalOverlay.style.width = '100vw';
+        modalOverlay.style.height = '100vh';
+        modalOverlay.style.backgroundColor = 'rgba(0,0,0,0.85)';
+        modalOverlay.style.backdropFilter = 'blur(10px)';
+        modalOverlay.style.zIndex = '10000';
+        modalOverlay.style.display = 'flex';
+        modalOverlay.style.alignItems = 'center';
+        modalOverlay.style.justifyContent = 'center';
+        modalOverlay.style.opacity = '0';
+        modalOverlay.style.transition = 'opacity 0.3s ease';
+        // 点击遮罩层关闭
+        modalOverlay.onclick = (e) => {
+            if (e.target === modalOverlay) {
+                modalOverlay.style.opacity = '0';
+                setTimeout(() => document.body.removeChild(modalOverlay), 300);
+            }
+        };
+        // 创建原始卡片内容
+        const cardContent = await this.createCard(folder);
+        cardContent.className = 'folder-card glass'; // 移除 fade-in 避免冲突
+        cardContent.style.width = '80vw';
+        cardContent.style.maxWidth = '1000px';
+        cardContent.style.maxHeight = '90vh';
+        cardContent.style.overflowY = 'auto';
+        cardContent.style.margin = '0';
+        cardContent.style.cursor = 'default';
+        cardContent.style.transform = 'scale(0.95)';
+        cardContent.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+        cardContent.onclick = (e) => e.stopPropagation(); // 阻止冒泡到 overlay
+        modalOverlay.appendChild(cardContent);
+        document.body.appendChild(modalOverlay);
+        // 触发动画
+        requestAnimationFrame(() => {
+            modalOverlay.style.opacity = '1';
+            cardContent.style.transform = 'scale(1)';
+        });
     }
 }
 const app = new AppState();
