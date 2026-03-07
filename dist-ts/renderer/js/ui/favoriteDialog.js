@@ -3,6 +3,15 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.favoriteDialog = exports.FavoriteDialog = void 0;
 // renderer/js/ui/favoriteDialog.ts
 const dataManager_1 = require("../dataManager");
+function getColorForCollection(name) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const h = Math.abs(hash) % 360;
+    // 使用鲜艳亮丽的颜色方案匹配截图
+    return `hsl(${h}, 100%, 45%)`;
+}
 class FavoriteDialog {
     currentFolder = '';
     dialog = null;
@@ -12,44 +21,197 @@ class FavoriteDialog {
         this.onUpdate = onUpdate;
         this.createDialog();
     }
+    get currentCollections() {
+        return dataManager_1.dataManager.favorites.getCollections(this.currentFolder);
+    }
+    get allCollections() {
+        return dataManager_1.dataManager.favorites.getAllCollections();
+    }
+    async toggleCollection(collectionName) {
+        const collections = this.currentCollections;
+        if (collections.includes(collectionName)) {
+            await dataManager_1.dataManager.favorites.remove(this.currentFolder, collectionName);
+        }
+        else {
+            await dataManager_1.dataManager.favorites.add(this.currentFolder, collectionName);
+        }
+        this.renderCollections();
+        if (this.onUpdate)
+            this.onUpdate();
+        const refreshEvent = new CustomEvent('favorites-updated');
+        window.dispatchEvent(refreshEvent);
+    }
     async createDialog() {
         if (this.dialog)
             document.body.removeChild(this.dialog);
         this.dialog = document.createElement('div');
-        this.dialog.className = 'favorite-dialog';
+        this.dialog.className = 'favorite-dialog fade-in';
         const content = document.createElement('div');
         content.className = 'favorite-dialog-content glass';
+        content.style.width = '80vw';
+        content.style.maxWidth = '1000px';
+        content.style.maxHeight = '90vh';
+        content.style.overflowY = 'auto';
+        content.style.padding = '30px 40px';
+        content.style.display = 'flex';
+        content.style.flexDirection = 'column';
         const folderName = this.currentFolder.split('/').pop() || '';
         content.innerHTML = `
-            <h3>添加到分类</h3>
-            <div class="folder-name-display">${folderName}</div>
-            <div class="collections-list"></div>
-            <div class="new-collection-row">
-                <input type="text" id="new-collection-name" placeholder="新分类名称..." class="search-input">
-                <button id="add-new-collection" class="action-btn primary">创建</button>
+            <h3 style="text-align: center; margin-bottom: 15px; font-size: 1.4rem; font-weight: 600;">收藏管理</h3>
+            <p class="favorite-folder-name" style="text-align: center; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 30px;">${folderName}</p>
+            
+            <div class="fixed-collections-section" style="margin-bottom: 25px;">
+                <p class="favorite-label" style="font-weight: 600; font-size: 14px; margin-bottom: 12px; border-left: 3px solid var(--accent-emerald); padding-left: 8px;">快速收藏：</p>
+                <div class="fixed-collections-list" id="fixed-collections-list" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
             </div>
-            <button class="action-btn close-dialog-btn" style="width:100%; margin-top:20px;">关闭</button>
+            
+            <div id="current-collections-container" style="margin-bottom: 25px;"></div>
+            
+            <div id="other-collections-container" style="margin-bottom: 25px;"></div>
+            
+            <div class="favorite-new-collection" style="margin-top: auto; display: flex; gap: 10px; width: 100%; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;">
+                <input type="text" id="new-collection-name" placeholder="输入新收藏夹名称" class="favorite-new-input" style="flex: 1; padding: 12px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); color: white; outline: none;">
+                <button id="add-new-collection" class="favorite-create-btn" style="padding: 12px 24px; border-radius: 8px; background: var(--accent-emerald); color: #000; border: none; font-weight: bold; cursor: pointer;">创建并收藏</button>
+            </div>
         `;
         this.dialog.appendChild(content);
         document.body.appendChild(this.dialog);
         this.renderCollections();
         // 绑定事件
-        content.querySelector('.close-dialog-btn')?.addEventListener('click', () => this.close());
+        this.dialog.addEventListener('click', (e) => {
+            if (e.target === this.dialog)
+                this.close();
+        });
         content.querySelector('#add-new-collection')?.addEventListener('click', () => this.createNewCollection());
         const input = content.querySelector('#new-collection-name');
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter')
                 this.createNewCollection();
         });
+        // 渲染完再聚焦，避免页面跳动
+        requestAnimationFrame(() => input.focus());
     }
-    async renderCollections() {
-        const list = this.dialog?.querySelector('.collections-list');
-        if (!list)
+    renderCollections() {
+        if (!this.dialog)
             return;
-        list.innerHTML = '';
-        const allCollections = new Set();
-        // 从已定义的分类中获取
-        // ... (省略部分逻辑以保持简洁，核心是展示并勾选)
+        const fixedCollectionsList = this.dialog.querySelector('#fixed-collections-list');
+        const currentContainer = this.dialog.querySelector('#current-collections-container');
+        const otherContainer = this.dialog.querySelector('#other-collections-container');
+        if (fixedCollectionsList)
+            fixedCollectionsList.innerHTML = '';
+        if (currentContainer)
+            currentContainer.innerHTML = '';
+        if (otherContainer)
+            otherContainer.innerHTML = '';
+        const currentTags = this.currentCollections;
+        const allTags = this.allCollections;
+        // 1. 快速收藏
+        const fixedCollections = [
+            { name: '无码', icon: '○' },
+            { name: 'AI去码', icon: '◐' },
+            { name: '有码', icon: '●' },
+            { name: 'd.待删', icon: '🗑' }
+        ];
+        fixedCollections.forEach(fixed => {
+            const fixedBtn = document.createElement('button');
+            const isActive = currentTags.includes(fixed.name);
+            fixedBtn.className = 'fixed-collection-btn';
+            fixedBtn.style.padding = '12px';
+            fixedBtn.style.textAlign = 'left';
+            fixedBtn.style.borderRadius = '6px';
+            fixedBtn.style.border = '1px solid rgba(255,255,255,0.1)';
+            fixedBtn.style.background = isActive ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.2)';
+            fixedBtn.style.color = isActive ? 'white' : 'var(--text-secondary)';
+            fixedBtn.style.cursor = 'pointer';
+            fixedBtn.style.display = 'flex';
+            fixedBtn.style.alignItems = 'center';
+            fixedBtn.style.gap = '8px';
+            fixedBtn.innerHTML = `<span>${fixed.icon}</span> <span>${fixed.name}</span>`;
+            fixedBtn.onclick = () => this.toggleCollection(fixed.name);
+            fixedCollectionsList?.appendChild(fixedBtn);
+        });
+        const fixedCollectionNames = fixedCollections.map(f => f.name);
+        const otherCurrentTags = currentTags.filter(c => !fixedCollectionNames.includes(c));
+        // 2. 已收藏到
+        if (otherCurrentTags.length > 0 && currentContainer) {
+            const currentLabel = document.createElement('p');
+            currentLabel.innerText = '已收藏到：';
+            currentLabel.className = 'favorite-label';
+            currentLabel.style.fontWeight = '600';
+            currentLabel.style.fontSize = '14px';
+            currentLabel.style.marginBottom = '12px';
+            currentLabel.style.borderLeft = '3px solid var(--accent-emerald)';
+            currentLabel.style.paddingLeft = '8px';
+            currentContainer.appendChild(currentLabel);
+            const collectionsList = document.createElement('div');
+            collectionsList.style.display = 'flex';
+            collectionsList.style.flexWrap = 'wrap';
+            collectionsList.style.gap = '10px';
+            otherCurrentTags.forEach(collection => {
+                const collectionItem = document.createElement('div');
+                collectionItem.style.background = 'rgba(255,255,255,0.1)';
+                collectionItem.style.padding = '6px 14px';
+                collectionItem.style.borderRadius = '6px';
+                collectionItem.style.display = 'flex';
+                collectionItem.style.alignItems = 'center';
+                collectionItem.style.gap = '8px';
+                collectionItem.style.fontSize = '0.9rem';
+                // Fetch count if possible
+                const tagData = allTags.find(t => t.name === collection);
+                const count = tagData ? tagData.count : 0;
+                collectionItem.innerHTML = `<span>${collection} (${count})</span>`;
+                const removeBtn = document.createElement('button');
+                removeBtn.innerText = '×';
+                removeBtn.style.background = 'transparent';
+                removeBtn.style.border = 'none';
+                removeBtn.style.color = 'var(--text-muted)';
+                removeBtn.style.cursor = 'pointer';
+                removeBtn.style.padding = '0';
+                removeBtn.style.fontSize = '1.1rem';
+                removeBtn.onclick = () => this.toggleCollection(collection);
+                collectionItem.appendChild(removeBtn);
+                collectionsList.appendChild(collectionItem);
+            });
+            currentContainer.appendChild(collectionsList);
+        }
+        // 3. 添加到收藏夹
+        const notAddedTags = allTags.filter(c => !fixedCollectionNames.includes(c.name) && !currentTags.includes(c.name));
+        if (notAddedTags.length > 0 && otherContainer) {
+            const addLabel = document.createElement('p');
+            addLabel.innerText = '添加到收藏夹：';
+            addLabel.className = 'favorite-label';
+            addLabel.style.fontWeight = '600';
+            addLabel.style.fontSize = '14px';
+            addLabel.style.marginBottom = '12px';
+            addLabel.style.borderLeft = '3px solid var(--accent-emerald)';
+            addLabel.style.paddingLeft = '8px';
+            otherContainer.appendChild(addLabel);
+            const addCollectionsList = document.createElement('div');
+            addCollectionsList.style.display = 'flex';
+            addCollectionsList.style.flexWrap = 'wrap';
+            addCollectionsList.style.gap = '10px';
+            notAddedTags.forEach(tagData => {
+                const bgColor = getColorForCollection(tagData.name);
+                const collectionBtn = document.createElement('button');
+                collectionBtn.style.background = bgColor;
+                collectionBtn.style.color = 'white';
+                collectionBtn.style.border = 'none';
+                collectionBtn.style.padding = '8px 16px';
+                collectionBtn.style.borderRadius = '6px';
+                collectionBtn.style.cursor = 'pointer';
+                collectionBtn.style.fontSize = '0.9rem';
+                collectionBtn.style.display = 'flex';
+                collectionBtn.style.alignItems = 'center';
+                collectionBtn.style.fontWeight = '500';
+                collectionBtn.innerText = `${tagData.name} (${tagData.count})`;
+                collectionBtn.onclick = () => this.toggleCollection(tagData.name);
+                // Add hover effect
+                collectionBtn.onmouseover = () => { collectionBtn.style.filter = 'brightness(1.2)'; };
+                collectionBtn.onmouseout = () => { collectionBtn.style.filter = 'brightness(1)'; };
+                addCollectionsList.appendChild(collectionBtn);
+            });
+            otherContainer.appendChild(addCollectionsList);
+        }
     }
     async createNewCollection() {
         const input = this.dialog?.querySelector('#new-collection-name');
@@ -60,6 +222,8 @@ class FavoriteDialog {
             this.renderCollections();
             if (this.onUpdate)
                 this.onUpdate();
+            const refreshEvent = new CustomEvent('favorites-updated');
+            window.dispatchEvent(refreshEvent);
         }
     }
     close() {

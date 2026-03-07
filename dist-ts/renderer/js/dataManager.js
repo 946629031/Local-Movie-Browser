@@ -84,6 +84,18 @@ exports.favorites = new class extends DataStore {
             await this.set(folder, collections);
         }
     }
+    getAllCollections() {
+        const data = this.getAll();
+        const counts = {};
+        for (const folder in data) {
+            for (const col of data[folder]) {
+                counts[col] = (counts[col] || 0) + 1;
+            }
+        }
+        return Object.entries(counts)
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count);
+    }
 };
 exports.openCounts = new class extends DataStore {
     constructor() { super('openCounts.json'); }

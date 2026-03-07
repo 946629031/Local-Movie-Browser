@@ -83,6 +83,18 @@ export const favorites = new class extends DataStore<Record<string, string[]>> {
             await this.set(folder, collections);
         }
     }
+    getAllCollections(): {name: string, count: number}[] {
+        const data = this.getAll();
+        const counts: Record<string, number> = {};
+        for (const folder in data) {
+            for (const col of data[folder]) {
+                counts[col] = (counts[col] || 0) + 1;
+            }
+        }
+        return Object.entries(counts)
+            .map(([name, count]) => ({name, count}))
+            .sort((a, b) => b.count - a.count);
+    }
 };
 
 export const openCounts = new class extends DataStore<Record<string, { count: number; lastOpen?: number }>> {
