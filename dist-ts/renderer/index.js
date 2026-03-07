@@ -121,40 +121,123 @@ class AppState {
         window.scrollTo(0, 0);
     }
     async renderShuffleMode(container) {
-        // 实现 3D 轮播逻辑
+        if (this.allFolders.length === 0)
+            return;
         const shuffleWrapper = document.createElement('div');
         shuffleWrapper.className = 'shuffle-container fade-in';
+        // --- 顶部重置按钮 ---
+        const resetBtn = document.createElement('button');
+        resetBtn.className = 'shuffle-reset-btn';
+        resetBtn.innerHTML = '🔀 重新随机';
+        resetBtn.onclick = () => {
+            this.render(); // 重新渲染会触发洗牌
+        };
+        shuffleWrapper.appendChild(resetBtn);
+        // --- 左右导航按钮 ---
+        const prevBtn = document.createElement('button');
+        prevBtn.className = 'shuffle-nav-btn shuffle-prev-btn';
+        prevBtn.innerHTML = '‹';
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'shuffle-nav-btn shuffle-next-btn';
+        nextBtn.innerHTML = '›';
+        shuffleWrapper.appendChild(prevBtn);
+        shuffleWrapper.appendChild(nextBtn);
         const carousel = document.createElement('div');
         carousel.className = 'shuffle-carousel';
-        // 随机选择 3 个文件夹显示
-        const shuffled = [...this.allFolders].sort(() => 0.5 - Math.random()).slice(0, 3);
-        for (let i = 0; i < shuffled.length; i++) {
-            const folder = shuffled[i];
-            const card = document.createElement('div');
-            card.className = `shuffle-card ${i === 0 ? 'prev' : i === 1 ? 'active' : 'next'}`;
-            const folderName = folder.split('/').pop() || '';
-            // 获取首张图片作为封面
-            const { images } = await fileSystem.getFilesInFolder(folder);
-            const thumbSrc = images.length > 0 ? `file:///${images[0].replace(/\\/g, '/')}` : '';
-            card.innerHTML = `
-                ${thumbSrc ? `<img src="${thumbSrc}" class="card-thumb">` : '<div class="no-image">No Image</div>'}
-                <div class="card-info">
-                    <div class="card-title">${folderName}</div>
-                </div>
-            `;
-            carousel.appendChild(card);
-        }
         shuffleWrapper.appendChild(carousel);
-        container.appendChild(shuffleWrapper);
-        // 添加刷新按钮
+        // --- 底部兴趣控制 ---
         const controls = document.createElement('div');
         controls.className = 'shuffle-controls';
-        const refreshBtn = document.createElement('button');
-        refreshBtn.className = 'shuffle-btn interested';
-        refreshBtn.innerHTML = '🔀 换一批';
-        refreshBtn.onclick = () => this.render();
-        controls.appendChild(refreshBtn);
+        const interestedBtn = document.createElement('button');
+        interestedBtn.className = 'shuffle-btn interested';
+        interestedBtn.innerHTML = '❤️ 感兴趣';
+        const notInterestedBtn = document.createElement('button');
+        notInterestedBtn.className = 'shuffle-btn not-interested';
+        notInterestedBtn.innerHTML = '💤 没兴趣';
+        const noImageBtn = document.createElement('button');
+        noImageBtn.className = 'shuffle-btn no-image';
+        noImageBtn.innerHTML = '🖼️ 没图片';
+        controls.appendChild(interestedBtn);
+        controls.appendChild(notInterestedBtn);
+        controls.appendChild(noImageBtn);
         shuffleWrapper.appendChild(controls);
+        container.appendChild(shuffleWrapper);
+        // --- 状态和渲染闭包 ---
+        const shuffled = [...this.allFolders].sort(() => 0.5 - Math.random());
+        let currentIndex = 0;
+        const updateCarousel = async () => {
+            carousel.innerHTML = '';
+            const prevIndex = (currentIndex - 1 + shuffled.length) % shuffled.length;
+            const activeIndex = currentIndex;
+            const nextIndex = (currentIndex + 1) % shuffled.length;
+            const indices = [prevIndex, activeIndex, nextIndex];
+            const classes = ['prev', 'active', 'next'];
+            for (let i = 0; i < indices.length; i++) {
+                const folder = shuffled[indices[i]];
+                const card = document.createElement('div');
+                card.className = `shuffle-card ${classes[i]}`;
+                if (classes[i] === 'active') {
+                    card.onclick = () => {
+                        window.electronAPI.shell.openPath(folder);
+                        dataManager_1.dataManager.openCounts.increment(folder);
+                    };
+                }
+                else if (classes[i] === 'prev') {
+                    card.onclick = () => { currentIndex = prevIndex; updateCarousel(); };
+                }
+                else if (classes[i] === 'next') {
+                    card.onclick = () => { currentIndex = nextIndex; updateCarousel(); };
+                }
+                const folderName = folder.split('/').pop() || '';
+                const { images } = await fileSystem.getFilesInFolder(folder);
+                const thumbSrc = images.length > 0 ? `file:///${images[0].replace(/\\/g, '/')}` : '';
+                const folderSize = await fileSystem.getFolderSize(folder);
+                const creationTime = await fileSystem.getFolderCreationTime(folder);
+                const formattedSize = fileSystem.formatFileSize(folderSize);
+                const currentInterest = dataManager_1.dataManager.interest.getInterest(folder);
+                let interestHtml = '';
+                if (currentInterest !== 'all') {
+                    interestHtml = `<div class="interest-tag ${currentInterest}">${currentInterest === 'interested' ? '🔥' : currentInterest === 'not-interested' ? '💤' : '🖼️'}</div>`;
+                }
+                card.innerHTML = `
+                    ${interestHtml}
+                    ${thumbSrc ? `<img src="${thumbSrc}" class="card-thumb" style="object-fit: cover; border-radius: 24px 24px 0 0;">` : '<div class="no-image" style="flex: 1; display:flex; align-items:center; justify-content:center; background:#1a1a1d; border-radius: 24px 24px 0 0;">No Image</div>'}
+                    <div class="card-info" style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 20px;">
+                        <div class="card-title" style="margin-bottom: 12px;">${folderName}</div>
+                        <div style="font-size: 0.9rem; color: #ccc; display: flex; flex-direction: column; gap: 6px;">
+                            <span>📦 ${formattedSize}</span>
+                            <span>🕒 ${creationTime}</span>
+                        </div>
+                    </div>
+                `;
+                carousel.appendChild(card);
+            }
+            const activeFolder = shuffled[activeIndex];
+            interestedBtn.onclick = async () => {
+                await dataManager_1.dataManager.interest.toggleInterest(activeFolder, 'interested');
+                currentIndex = nextIndex;
+                updateCarousel();
+            };
+            notInterestedBtn.onclick = async () => {
+                await dataManager_1.dataManager.interest.toggleInterest(activeFolder, 'not-interested');
+                currentIndex = nextIndex;
+                updateCarousel();
+            };
+            noImageBtn.onclick = async () => {
+                await dataManager_1.dataManager.interest.toggleInterest(activeFolder, 'no-image');
+                currentIndex = nextIndex;
+                updateCarousel();
+            };
+        };
+        prevBtn.onclick = () => {
+            currentIndex = (currentIndex - 1 + shuffled.length) % shuffled.length;
+            updateCarousel();
+        };
+        nextBtn.onclick = () => {
+            currentIndex = (currentIndex + 1) % shuffled.length;
+            updateCarousel();
+        };
+        updateCarousel();
     }
     async createCard(folder) {
         const card = document.createElement('div');
