@@ -300,39 +300,53 @@ class AppState {
         const openBtn = document.createElement('button');
         openBtn.className = 'action-btn primary';
         openBtn.innerHTML = `📂 打开 <span class="open-count">${dataManager_1.dataManager.openCounts.getCount(folder)}</span>`;
-        openBtn.onclick = () => {
+        openBtn.onclick = (e) => {
+            e.stopPropagation();
             dataManager_1.dataManager.openCounts.increment(folder);
+            openBtn.innerHTML = `📂 打开 <span class="open-count">${dataManager_1.dataManager.openCounts.getCount(folder)}</span>`;
             fileSystem.openFolder(folder);
-            this.render(); // 刷新以更新次数
+            if (components_1.uiComponents.sortMode !== 'shuffle')
+                this.render();
         };
         const likeBtn = document.createElement('button');
         likeBtn.className = 'action-btn';
         likeBtn.innerHTML = `👍 ${dataManager_1.dataManager.likes.getCount(folder)}`;
-        likeBtn.onclick = async () => {
+        likeBtn.onclick = async (e) => {
+            e.stopPropagation();
             await dataManager_1.dataManager.likes.increment(folder);
-            this.render();
+            likeBtn.innerHTML = `👍 ${dataManager_1.dataManager.likes.getCount(folder)}`;
+            if (components_1.uiComponents.sortMode !== 'shuffle')
+                this.render();
         };
         const dislikeBtn = document.createElement('button');
         dislikeBtn.className = 'action-btn';
         dislikeBtn.innerHTML = `👎 ${dataManager_1.dataManager.dislikes.getCount(folder)}`;
-        dislikeBtn.onclick = async () => {
+        dislikeBtn.onclick = async (e) => {
+            e.stopPropagation();
             await dataManager_1.dataManager.dislikes.increment(folder);
-            this.render();
+            dislikeBtn.innerHTML = `👎 ${dataManager_1.dataManager.dislikes.getCount(folder)}`;
+            if (components_1.uiComponents.sortMode !== 'shuffle')
+                this.render();
         };
         const favBtn = document.createElement('button');
         favBtn.className = `action-btn favorite ${dataManager_1.dataManager.favorites.isFavorite(folder) ? 'active' : ''}`;
         favBtn.innerHTML = '⭐';
         favBtn.onclick = (e) => {
+            e.stopPropagation();
             components_1.uiComponents.handleFavoriteClick(folder, favBtn);
         };
         // 兴趣切换
         const interestBtn = document.createElement('button');
         interestBtn.className = 'action-btn';
         interestBtn.innerHTML = interest === 'interested' ? '🔥' : '🤍';
-        interestBtn.onclick = async () => {
-            const nextType = interest === 'interested' ? 'all' : 'interested';
+        interestBtn.onclick = async (e) => {
+            e.stopPropagation();
+            const currentInterest = dataManager_1.dataManager.interest.getInterest(folder);
+            const nextType = currentInterest === 'interested' ? 'all' : 'interested';
             await dataManager_1.dataManager.interest.toggleInterest(folder, nextType);
-            this.render();
+            interestBtn.innerHTML = nextType === 'interested' ? '🔥' : '🤍';
+            if (components_1.uiComponents.sortMode !== 'shuffle')
+                this.render();
         };
         actions.appendChild(openBtn);
         actions.appendChild(likeBtn);
@@ -360,23 +374,39 @@ class AppState {
             const videoList = document.createElement('div');
             videoList.className = 'video-list';
             videoList.style.padding = '10px 20px';
-            videos.slice(0, 2).forEach(v => {
+            videos.slice(0, 5).forEach(v => {
                 const wrapper = document.createElement('div');
                 wrapper.style.marginBottom = '8px';
                 const btn = document.createElement('button');
                 btn.className = 'action-btn';
                 btn.style.width = '100%';
-                btn.style.justifyContent = 'flex-start';
-                btn.innerText = `🎬 ${v.split('/').pop()}`;
+                btn.style.display = 'flex';
+                btn.style.justifyContent = 'space-between';
+                btn.style.alignItems = 'center';
+                const vName = v.split('/').pop() || '';
+                const vNameNoExt = vName.substring(0, vName.lastIndexOf('.')) || vName;
+                const ext = vName.includes('.') ? vName.substring(vName.lastIndexOf('.')) : '.mp4';
+                btn.innerHTML = `<span style="text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 80%;">🎬 ${vName}</span><span class="video-size" style="font-size: 0.8rem; opacity: 0.7;">计算中...</span>`;
                 btn.onclick = () => fileSystem.openVideo(v);
                 wrapper.appendChild(btn);
+                // 异步获取视频大小
+                window.electronAPI.fs.stat(v).then((stat) => {
+                    const sizeStr = fileSystem.formatFileSize(stat.size);
+                    const sizeSpan = btn.querySelector('.video-size');
+                    if (sizeSpan)
+                        sizeSpan.textContent = sizeStr;
+                }).catch(() => {
+                    const sizeSpan = btn.querySelector('.video-size');
+                    if (sizeSpan)
+                        sizeSpan.textContent = '未知';
+                });
                 // 添加 ffmpeg 命令
                 const cmdRow = document.createElement('div');
                 cmdRow.className = 'ffmpeg-row';
                 const cmdText = document.createElement('div');
                 cmdText.className = 'ffmpeg-cmd';
-                const folderName = folder.split('/').pop() || '';
-                const cmdString = `ffmpeg -ss 00:00:00 -i "${v.replace(/\\/g, '/')}" -vframes 1 -q:v 2 "${folderName}_preview.jpg"`;
+                const outPath = `${folder.replace(/\\/g, '/')}/${vNameNoExt}_剪辑${ext}`;
+                const cmdString = `ffmpeg -ss 00:00:00 -i "${v.replace(/\\/g, '/')}" -to 00:37:49 -c copy "${outPath}"`;
                 cmdText.innerText = cmdString;
                 cmdText.title = cmdString;
                 const copyBtn = document.createElement('button');
