@@ -4,20 +4,27 @@
   "version": "1.0.0",
   "description": "A powerful local movie browsing and management application.",
   "author": "Antigravity",
-  "main": "main.js",
+  "main": "dist-ts/main/main.js",
   "scripts": {
-    "dev": "npx electron main.js",
-    "build": "electron-builder build --windows",
+    "build-main": "tsc -p tsconfig.json",
+    "build-renderer": "webpack --config webpack.config.js && cp src/index.html dist-ts/renderer/index.html && cp src/index.css dist-ts/renderer/index.css",
+    "build": "npm run build-main && npm run build-renderer",
+    "dev": "npm run build && electron .",
+    "start": "electron .",
     "dist": "electron-builder build --windows"
   },
   "keywords": [],
   "license": "ISC",
-  "dependencies": {},
   "devDependencies": {
+    "@types/node": "^22.13.9",
     "electron": "^33.0.2",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "ts-loader": "^9.5.4",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "webpack": "^5.105.4",
+    "webpack-cli": "^6.0.1"
   },
-
   "build": {
     "appId": "com.antigravity.localmoviebrowser",
     "productName": "Local Movie Browser",
