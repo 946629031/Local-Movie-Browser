@@ -31,6 +31,7 @@ const DEFAULT_CONFIG = {
         { name: '有码', icon: '●', class: 'category-censored', text: '有' },
         { name: 'd.待删', icon: '🗑️', class: 'category-delete', text: '删' }
     ],
+    layoutColumns: 1,
     defaultCollection: '默认收藏夹',
     fileTypes: {
         videos: ['.mp4', '.avi', '.mkv', '.wmv', '.mov', '.flv'],

@@ -36,12 +36,29 @@ ipcMain.handle('select-folder', async (event, currentPath) => {
     return result.filePaths[0];
 });
 
+// 处理显示应用菜单
+ipcMain.on('show-app-menu', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const { Menu } = require('electron');
+    const menu = Menu.getApplicationMenu();
+    if (menu) {
+        menu.popup({ window: win });
+    }
+});
+
 
 
 function createWindow() {
     const win = new BrowserWindow({
         width: 1600,
         height: 960,
+        titleBarStyle: 'hidden',
+        titleBarOverlay: {
+            color: '#0a0a0c',
+            symbolColor: '#ffffff',
+            height: 30
+        },
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'src/renderer.js'),
             // contextIsolation: true,

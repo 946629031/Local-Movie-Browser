@@ -44,8 +44,9 @@ body {
 
 /* 布局结构 */
 .app-container {
-    display: flex;
     min-height: 100vh;
+    width: 100%;
+    position: relative;
 }
 
 .sidebar {
@@ -55,7 +56,7 @@ body {
     left: 0;
     top: 0;
     z-index: 100;
-    padding: 24px 12px;
+    padding: 34px 12px 24px; /* 增加顶部内边距，避开关闭按钮区域 */
     background: var(--bg-sidebar);
     backdrop-filter: var(--glass-blur);
     border-right: 1px solid var(--border-color);
@@ -63,15 +64,23 @@ body {
     flex-direction: column;
     gap: 8px;
     overflow-y: auto;
-    scrollbar-width: none; }
+    scrollbar-width: none;
+    -webkit-app-region: drag; /* 支持拖拽窗口 */
+}
+
+.sidebar > * {
+    -webkit-app-region: no-drag; /* 侧边栏子元素不触发拖拽 */
+}
 
 .main-content {
-    flex: 1;
     margin-left: 200px;
     padding: 80px 40px 40px;
     transition: margin-left var(--transition-slow);
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    /* 确保宽度正确：自动填充剩余空间，但不超过 100% 减去边距 */
+    width: auto; 
 }
 
 #content {
@@ -112,21 +121,25 @@ body {
 }
 
 .sidebar-toggle {
-    background: rgba(255, 255, 255, 0.05);
-    border: none;
-    color: var(--text-secondary);
-    padding: 8px;
+    background: transparent; /* 背景透明 */
+    border: 1px solid transparent;
+    color: var(--text-muted); /* 文字/图标颜色更淡 */
+    padding: 6px;
     border-radius: 8px;
     cursor: pointer;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
     display: flex;
     justify-content: center;
     transition: var(--transition-fast);
+    opacity: 0.6; /* 降低不透明度 */
+    font-size: 0.8rem;
 }
 
 .sidebar-toggle:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05); /* 仅在悬停时显示微弱背景 */
     color: white;
+    opacity: 1;
+    border-color: var(--border-color);
 }
 
 .top-bar {
@@ -142,6 +155,34 @@ body {
     background: var(--bg-topbar);
     backdrop-filter: var(--glass-blur);
     border-bottom: 1px solid var(--border-color);
+    -webkit-app-region: drag; /* 支持拖拽窗口 */
+}
+
+.top-bar > * {
+    -webkit-app-region: no-drag; /* 顶部栏子元素不触发拖拽 */
+}
+
+/* 菜单按钮样式 */
+.menu-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 20px;
+    padding: 8px;
+    margin-right: 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+}
+
+.menu-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
 }
 
 /* 搜索栏重塑 */
@@ -190,6 +231,24 @@ body {
     border-color: var(--accent-emerald);
     background: rgba(255, 255, 255, 0.08);
     box-shadow: 0 0 0 4px var(--accent-emerald-glow);
+}
+
+/* 修复下拉框样式在暗色模式下的可见性 */
+select.search-input {
+    background-color: #1a1a1d; /* 使用不透明背景 */
+    cursor: pointer;
+    appearance: none; /* 移除某些系统的默认样式 */
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='white' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: calc(100% - 12px) center;
+    padding-right: 32px !important;
+}
+
+select.search-input option {
+    background-color: #1a1a1d;
+    color: white;
+    padding: 10px;
 }
 
 /* 兴趣排序子菜单 */
@@ -277,11 +336,24 @@ body {
     color: white;
 }
 
-/* 列表视图模式 (全宽) */
+/* 文件夹布局列表 (响应式网格支撑) */
+.folder-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols, 1), 1fr);
+    gap: 32px;
+    width: 100%;
+}
+
+.folder-grid.cols-1 { --grid-cols: 1; }
+.folder-grid.cols-2 { --grid-cols: 2; }
+.folder-grid.cols-3 { --grid-cols: 3; }
+.folder-grid.cols-4 { --grid-cols: 4; }
+
+/* 列表视图模式 (覆盖网格) */
 .folder-grid.list-view {
     display: flex;
     flex-direction: column;
-    gap: 32px;
+    gap: 20px;
 }
 
 .folder-grid.list-view .folder-card {

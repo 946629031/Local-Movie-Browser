@@ -29,6 +29,17 @@ class UIComponents {
         const topBar = document.getElementById('topBar');
         if (!topBar) return;
 
+        // 添加应用菜单按钮 (三横线)
+        const menuBtn = document.createElement('button');
+        menuBtn.className = 'menu-btn';
+        menuBtn.innerHTML = '☰';
+        menuBtn.title = '打开应用菜单';
+        menuBtn.onclick = () => {
+            const { ipcRenderer } = require('electron');
+            ipcRenderer.send('show-app-menu');
+        };
+        topBar.appendChild(menuBtn);
+
         this.searchBar = document.createElement('div');
         this.searchBar.className = 'search-wrapper';
         
@@ -468,6 +479,15 @@ class UIComponents {
                 <input type="number" id="setting-page-size" value="${config.pagination.foldersPerPage}" min="1" max="100" class="search-input settings-input-number" style="width:100px;">
             </div>
             <div class="settings-row" style="margin-top:10px;">
+                <label>网格模式显示列数:</label>
+                <select id="setting-layout-cols" class="search-input" style="width:120px; padding: 4px 12px;">
+                    <option value="1" ${config.layoutColumns == 1 ? 'selected' : ''}>1 列 (全宽)</option>
+                    <option value="2" ${config.layoutColumns == 2 ? 'selected' : ''}>2 列</option>
+                    <option value="3" ${config.layoutColumns == 3 ? 'selected' : ''}>3 列 (网格)</option>
+                    <option value="4" ${config.layoutColumns == 4 ? 'selected' : ''}>4 列</option>
+                </select>
+            </div>
+            <div class="settings-row" style="margin-top:10px;">
                 <label>外部播放器路径:</label>
                 <div style="display:flex; flex:1; gap:10px; align-items:center;">
                     <input type="text" id="setting-player-path" value="${config.playerPath || ''}" class="search-input" readonly placeholder="默认系统自带播放器" style="flex:1;">
@@ -620,7 +640,13 @@ class UIComponents {
             config.pagination.foldersPerPage = pageSize;
         }
 
-        // 2. 保存分类名
+        // 2. 保存布局列数
+        const layoutCols = parseInt(document.getElementById('setting-layout-cols').value);
+        if (layoutCols > 0) {
+            config.layoutColumns = layoutCols;
+        }
+
+        // 3. 保存分类名
         const catInputs = document.querySelectorAll('.cat-input');
         const newCats = [...config.fixedCollections];
         catInputs.forEach(input => {

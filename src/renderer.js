@@ -617,7 +617,10 @@ function displayContent() {
 
     contentDiv.innerHTML = '';
     const container = document.createElement('div');
-    container.className = uiComponents.viewMode === 'grid' ? 'folder-grid' : 'folder-grid list-view';
+    const cols = config.layoutColumns || 1;
+    container.className = uiComponents.viewMode === 'grid' 
+        ? `folder-grid cols-${cols}` 
+        : 'folder-grid list-view';
 
     foldersToDisplay.forEach(folder => {
         container.appendChild(createFolderItem(folder));
