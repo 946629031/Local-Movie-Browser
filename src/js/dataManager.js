@@ -5,6 +5,7 @@ const config = require('./config');
 // 全局元数据缓存（内存索引）
 let _fullCache = new Map(); // folderPath -> metadata object
 let _collectionsCache = new Map(); // collectionName -> count
+let _actorsCache = new Map(); // actorName -> count
 
 // 内部辅助函数：读取文件夹下的本地元数据
 function getLocalMetadata(folderPath) {
@@ -50,6 +51,11 @@ function saveLocalMetadata(folderPath, data) {
             rebuildCollectionsCache();
         }
         
+        if (data.actors) {
+            // 重新索引演员统计
+            rebuildActorsCache();
+        }
+        
         return true;
     } catch (e) {
         console.error(`保存本地数据失败 [${folderPath}]:`, e);
@@ -69,6 +75,18 @@ function rebuildCollectionsCache() {
     });
 }
 
+// 构建演员标签统计缓存
+function rebuildActorsCache() {
+    _actorsCache.clear();
+    _fullCache.forEach((meta) => {
+        if (meta.actors) {
+            meta.actors.forEach(a => {
+                _actorsCache.set(a, (_actorsCache.get(a) || 0) + 1);
+            });
+        }
+    });
+}
+
 // 核心改进：扫描影片时一次性索引所有数据
 function indexAllFolders(folders) {
     console.log(`正在索引 ${folders.length} 个文件夹的数据...`);
@@ -77,6 +95,7 @@ function indexAllFolders(folders) {
         getLocalMetadata(folder); // 这会填充 _fullCache
     });
     rebuildCollectionsCache();
+    rebuildActorsCache();
     console.log('索引构建完成。');
 }
 
@@ -139,6 +158,62 @@ const favoritesManager = {
         console.log('重命名完成。');
     }
 };
+
+// 演员数据管理
+const actorsManager = {
+    getActors(folderPath) {
+        const meta = getLocalMetadata(folderPath);
+        return meta.actors || [];
+    },
+    
+    add(folderPath, actorName) {
+        const meta = getLocalMetadata(folderPath);
+        const actors = meta.actors || [];
+        if (!actors.includes(actorName)) {
+            actors.push(actorName);
+            saveLocalMetadata(folderPath, { actors: actors });
+        }
+    },
+    
+    remove(folderPath, actorName) {
+        const meta = getLocalMetadata(folderPath);
+        let actors = meta.actors || [];
+        if (actors.includes(actorName)) {
+            actors = actors.filter(a => a !== actorName);
+            saveLocalMetadata(folderPath, { actors: actors });
+        }
+    },
+    
+    getAllActors() {
+        const actors = new Set();
+        _actorsCache.forEach((count, name) => actors.add(name));
+        return Array.from(actors);
+    },
+    
+    getActorCount(actorName) {
+        return _actorsCache.get(actorName) || 0;
+    },
+
+    // 全局重命名演员
+    renameActor(oldName, newName, allFolders) {
+        if (!oldName || !newName || oldName === newName) return;
+        console.log(`正在将演员 [${oldName}] 重命名为 [${newName}]...`);
+        
+        allFolders.forEach(folder => {
+            const meta = getLocalMetadata(folder);
+            if (meta.actors && meta.actors.includes(oldName)) {
+                let actors = meta.actors.map(a => a === oldName ? newName : a);
+                // 去重
+                actors = Array.from(new Set(actors));
+                saveLocalMetadata(folder, { actors: actors });
+            }
+        });
+        
+        rebuildActorsCache();
+        console.log('重命名完成。');
+    }
+};
+
 
 // 点赞数据管理
 const likesManager = {
@@ -254,6 +329,7 @@ function initAllData() {
 
 module.exports = {
     favorites: favoritesManager,
+    actors: actorsManager,
     likes: likesManager,
     dislikes: dislikesManager,
     openCounts: openCountsManager,
