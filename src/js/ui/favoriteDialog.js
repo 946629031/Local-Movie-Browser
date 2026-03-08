@@ -1,6 +1,8 @@
 const path = require('path');
 const dataManager = require('../dataManager');
 const config = require('../config');
+const { match } = require('pinyin-pro');
+
 
 // 显示收藏对话框
 function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
@@ -70,16 +72,18 @@ function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
             if (isCurrentlyInCollection) {
                 dataManager.favorites.remove(folderPath, fixed.name);
             } else {
-                // 实现互斥逻辑：移除其他的固定分类
-                const otherFixedNames = config.fixedCollections
-                    .map(c => c.name)
-                    .filter(name => name !== fixed.name);
+                // 实现互斥逻辑：仅 '无码', 'AI去码', '有码' 三者互斥
+                const exclusiveGroup = ['无码', 'AI去码', '有码'];
                 
-                otherFixedNames.forEach(name => {
-                    if (currentCollections.includes(name)) {
-                        dataManager.favorites.remove(folderPath, name);
-                    }
-                });
+                if (exclusiveGroup.includes(fixed.name)) {
+                    // 如果点击的是互斥组内的标签，则移除同组的其他标签
+                    const othersInGroup = exclusiveGroup.filter(name => name !== fixed.name);
+                    othersInGroup.forEach(name => {
+                        if (currentCollections.includes(name)) {
+                            dataManager.favorites.remove(folderPath, name);
+                        }
+                    });
+                }
                 
                 dataManager.favorites.add(folderPath, fixed.name);
             }
@@ -181,18 +185,64 @@ function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
         dialogContent.appendChild(currentCollectionsList);
     }
     
-    // 添加到现有收藏夹
     const allCollections = dataManager.favorites.getAllCollections();
     const otherAllCollections = allCollections.filter(c => !fixedCollectionNames.includes(c));
+
+    // 统一搜索/创建 收藏夹布局
+    const labelRow = document.createElement('div');
+    labelRow.className = 'favorite-label-row';
+    
+    const addLabel = document.createElement('p');
+    addLabel.innerText = '添加到收藏夹：';
+    addLabel.className = 'favorite-label';
+    labelRow.appendChild(addLabel);
+    
+    // 模糊搜索与创建过滤框
+    const filterAndCreateWrapper = document.createElement('div');
+    filterAndCreateWrapper.className = 'filter-and-create-wrapper';
+    
+    // 输入框的包装器（用于定位清除按钮）
+    const inputWrapper = document.createElement('div');
+    inputWrapper.className = 'unified-input-wrapper';
+    
+    const filterInput = document.createElement('input');
+    filterInput.type = 'text';
+    filterInput.placeholder = '搜索现有或输入新名称...';
+    filterInput.className = 'favorite-filter-input';
+    filterInput.value = pendingValue; 
+    inputWrapper.appendChild(filterInput);
+    
+    const clearBtn = document.createElement('span');
+    clearBtn.className = 'favorite-filter-clear';
+    clearBtn.innerHTML = '×';
+    clearBtn.style.display = filterInput.value ? 'flex' : 'none';
+    inputWrapper.appendChild(clearBtn);
+
+    filterAndCreateWrapper.appendChild(inputWrapper);
+
+    const createBtn = document.createElement('button');
+    createBtn.innerText = '创建并收藏';
+    createBtn.className = 'favorite-create-btn-unified';
+    createBtn.onclick = () => {
+        const collectionName = filterInput.value.trim();
+        if (collectionName) {
+            dataManager.favorites.add(folderPath, collectionName);
+            showFavoriteDialog(folderPath, onUpdate, '');
+            if (onUpdate) onUpdate();
+            showToast(window.getRandomMsg ? window.getRandomMsg('favorite') : '已收藏', 'success');
+        }
+    };
+    filterAndCreateWrapper.appendChild(createBtn);
+    
+    labelRow.appendChild(filterAndCreateWrapper);
+
+    dialogContent.appendChild(labelRow);
+    
+    const addCollectionsList = document.createElement('div');
+    addCollectionsList.className = 'favorite-collections-list favorite-collections-list-small';
+    
+    // 只有在有现有收藏夹时才处理排序和显示
     if (otherAllCollections.length > 0) {
-        const addLabel = document.createElement('p');
-        addLabel.innerText = '添加到收藏夹：';
-        addLabel.className = 'favorite-label';
-        dialogContent.appendChild(addLabel);
-        
-        const addCollectionsList = document.createElement('div');
-        addCollectionsList.className = 'favorite-collections-list favorite-collections-list-small';
-        
         // 按收藏数量排序
         const collectionsWithCount = otherAllCollections
             .filter(c => !otherCollections.includes(c))
@@ -204,26 +254,15 @@ function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
         
         // 计算最大和最小数量，用于颜色渐变
         const counts = collectionsWithCount.map(c => c.count);
-        const maxCount = Math.max(...counts, 1); // 至少为1，避免除零
+        const maxCount = Math.max(...counts, 1);
         const minCount = Math.min(...counts);
         
-        // 颜色渐变函数：从红色（数量多）到蓝色（数量少）
         function getHeatmapColor(count, max, min) {
-            if (max === min) {
-                // 如果所有数量相同，使用中间色（紫色）
-                return 'rgb(128, 0, 128)';
-            }
-            
-            // 归一化到 0-1 范围
+            if (max === min) return 'rgb(128, 0, 128)';
             const ratio = (count - min) / (max - min);
-            
-            // 从红色(255,0,0)渐变到蓝色(0,0,255)
-            // ratio=1时是红色（数量最多），ratio=0时是蓝色（数量最少）
             const red = Math.round(255 * ratio);
-            const green = 0;
             const blue = Math.round(255 * (1 - ratio));
-            
-            return `rgb(${red}, ${green}, ${blue})`;
+            return `rgb(${red}, 0, ${blue})`;
         }
         
         collectionsWithCount.forEach(({ name: collection, count }) => {
@@ -285,41 +324,68 @@ function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
                 countSpan.innerText = `(${count})`;
                 collectionBtn.appendChild(countSpan);
             }
-            
+
             addCollectionsList.appendChild(collectionBtn);
         });
-        
-        dialogContent.appendChild(addCollectionsList);
     }
-    
-    // 创建新收藏夹
-    const newCollectionDiv = document.createElement('div');
-    newCollectionDiv.className = 'favorite-new-collection';
-    
-    const newCollectionInput = document.createElement('input');
-    newCollectionInput.type = 'text';
-    newCollectionInput.placeholder = '输入新收藏夹名称';
-    newCollectionInput.className = 'favorite-new-input';
-    newCollectionInput.value = pendingValue; // 恢复之前的输入内容
-    newCollectionDiv.appendChild(newCollectionInput);
-    
-    const createBtn = document.createElement('button');
-    createBtn.innerText = '创建并收藏';
-    createBtn.className = 'favorite-create-btn';
-    createBtn.onclick = () => {
-        const collectionName = newCollectionInput.value.trim();
-        if (collectionName) {
-            dataManager.favorites.add(folderPath, collectionName);
-            // 成功后传入空字符串，显式清空输入框
-            showFavoriteDialog(folderPath, onUpdate, '');
-            if (onUpdate) onUpdate();
-            showToast(window.getRandomMsg ? window.getRandomMsg('favorite') : '已收藏', 'success');
+
+    dialogContent.appendChild(addCollectionsList);
+
+    // 绑定过滤逻辑 (现在对新输入的 unified filterInput 生效)
+    const updateFilter = () => {
+        const val = filterInput.value.toLowerCase().trim();
+        clearBtn.style.display = val ? 'flex' : 'none';
+
+        // 锁定高度逻辑依然保留
+        if (!addCollectionsList.style.minHeight && addCollectionsList.offsetHeight > 0) {
+            addCollectionsList.style.minHeight = addCollectionsList.offsetHeight + 'px';
+        }
+
+        const buttons = addCollectionsList.querySelectorAll('.favorite-collection-btn');
+        buttons.forEach(btn => {
+            const textToken = btn.querySelector('span');
+            if (!textToken) return;
+            const text = textToken.innerText;
+            // 使用 pinyin-pro 的 match 函数支持拼音、首字母匹配
+            if (text.toLowerCase().includes(val) || match(text, val)) {
+                btn.style.display = 'flex';
+            } else {
+                btn.style.display = 'none';
+            }
+
+        });
+    };
+
+    filterInput.oninput = updateFilter;
+
+    // 回车直接触发创建
+    filterInput.onkeydown = (ev) => {
+        if (ev.key === 'Enter') {
+            createBtn.click();
         }
     };
-    newCollectionDiv.appendChild(createBtn);
-    
-    dialogContent.appendChild(newCollectionDiv);
-    
+
+    clearBtn.onclick = () => {
+        filterInput.value = '';
+        updateFilter();
+        filterInput.focus();
+    };
+
+    // 增强按钮点击：选中后清空输入
+    addCollectionsList.querySelectorAll('.favorite-collection-btn').forEach(btn => {
+        const originalClick = btn.onclick;
+        btn.onclick = (e) => {
+            if (filterInput.value) {
+                filterInput.value = '';
+                // 暂时不需要立即 updateFilter 因为弹窗会刷新，
+                // 但为了严谨还是写一下
+                updateFilter();
+            }
+            originalClick(e);
+        };
+    });
+
+
     dialog.onclick = (e) => {
         if (e.target === dialog) {
             document.body.removeChild(dialog);
@@ -329,7 +395,7 @@ function showFavoriteDialog(folderPath, onUpdate, manualValue = null) {
     dialog.appendChild(dialogContent);
     document.body.appendChild(dialog);
     
-    newCollectionInput.focus();
+    filterInput.focus();
 }
 
 module.exports = {

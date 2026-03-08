@@ -573,6 +573,137 @@ select.search-input option {
     text-shadow: 0 0 5px var(--accent-emerald-glow);
 }
 
+/* FFMPEG 对话框样式 */
+.ffmpeg-dialog {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(12px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10005;
+    animation: fadeIn 0.3s ease;
+}
+
+.ffmpeg-dialog-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    padding: 30px;
+    border-radius: 20px;
+    width: 400px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    animation: slideUp 0.3s ease;
+}
+
+.ffmpeg-dialog-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: white;
+    text-align: center;
+    margin-bottom: 5px;
+}
+
+.ffmpeg-dialog-subtitle {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    text-align: center;
+    margin-bottom: 10px;
+    word-break: break-all;
+}
+
+.ffmpeg-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ffmpeg-input-group label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.ffmpeg-input {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px;
+    color: white;
+    font-family: 'Consolas', monospace;
+    font-size: 1rem;
+    transition: var(--transition-fast);
+}
+
+.ffmpeg-input:focus {
+    outline: none;
+    border-color: var(--accent-emerald);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.ffmpeg-dialog-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.ffmpeg-dialog-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition-fast);
+    border: none;
+}
+
+.ffmpeg-dialog-btn.cancel {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+}
+
+.ffmpeg-dialog-btn.cancel:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}
+
+.ffmpeg-dialog-btn.confirm {
+    background: var(--accent-emerald);
+    color: var(--bg-main);
+}
+
+.ffmpeg-dialog-btn.confirm:hover {
+    filter: brightness(1.1);
+    transform: translateY(-2px);
+}
+
+.ffmpeg-dialog.out {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.ffmpeg-dialog.out .ffmpeg-dialog-content {
+    transform: translateY(20px);
+    transition: transform 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
 /* 分页器布局优化 */
 /* 分页器布局恢复：垂直排列 */
 .pagination-sidebar {
@@ -756,8 +887,8 @@ select.search-input option {
     border: 1px solid var(--border-color);
     padding: 30px;
     border-radius: 20px;
-    width: fit-content;
-    min-width: 480px;
+    width: 80vw;
+    min-width: 80vw;
     max-width: 90vw;
     max-height: 90vh; /* 提升高度到 90% */
     overflow-y: auto; 
@@ -837,6 +968,8 @@ select.search-input option {
     display: flex;
     flex-wrap: wrap;
     gap: 4px; /* 间距缩小一半 */
+    align-content: flex-start; /* 防止在有最小高度时垂直拉伸标签 */
+    align-items: flex-start;   /* 确保标签保持自身高度 */
 }
 
 .favorite-collection-btn {
@@ -907,30 +1040,98 @@ select.search-input option {
     opacity: 0.7;
 }
 
-.favorite-new-collection {
-    margin-top: 24px;
+/* 统一搜索/创建 容器 */
+.filter-and-create-wrapper {
     display: flex;
-    gap: 10px;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    margin-left: 10px;
 }
 
-.favorite-new-input {
+.unified-input-wrapper {
+    position: relative;
     flex: 1;
-    background: rgba(0,0,0,0.2);
+    display: flex;
+    align-items: center;
+}
+
+.favorite-filter-input {
+    background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border-color);
-    padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: 8px;
+    padding: 10px 34px 10px 14px;
+    color: white;
+    font-size: 0.95rem;
+    width: 100%;
+    box-sizing: border-box;
+    transition: var(--transition-fast);
+}
+
+.favorite-filter-input:focus {
+    outline: none;
+    border-color: var(--accent-emerald);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 2px var(--accent-emerald-glow);
+}
+
+.favorite-filter-clear {
+    position: absolute;
+    right: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 18px;
+    opacity: 0.5;
+    transition: var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+}
+
+.favorite-filter-clear:hover {
+    opacity: 1;
     color: white;
 }
 
-.favorite-create-btn {
-    padding: 10px 16px;
+/* 统一创建按钮 */
+.favorite-create-btn-unified {
+    padding: 10px 20px;
     background: var(--accent-emerald);
     color: var(--bg-main);
     border: none;
-    border-radius: 10px;
-    font-weight: 600;
+    border-radius: 8px;
     cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    transition: var(--transition-fast);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
+
+.favorite-create-btn-unified:hover {
+    transform: translateY(-1px);
+    background: #10b981; /* 稍微深一点的翡翠色 */
+    box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+}
+
+.favorite-create-btn-unified:active {
+    transform: translateY(0);
+}
+
+.favorite-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 24px 0 16px;
+}
+
+.favorite-label-row .favorite-label {
+    margin: 0;
+}
+
+
 
 .favorite-close-btn {
     width: 100%;

@@ -134,11 +134,15 @@ window.showToast = showToast;
 window.addEventListener('keydown', (e) => {
     // 1. ESC 关闭所有弹出层
     if (e.key === 'Escape') {
-        const modal = document.querySelector('.image-modal, .favorite-dialog');
+        const modal = document.querySelector('.image-modal, .favorite-dialog, .ffmpeg-dialog');
         if (modal) {
             // 如果有特定的关闭逻辑则调用，否则直接移除
             if (modal.classList.contains('image-modal')) {
                 imageViewer.closeImageModal();
+            } else if (modal.classList.contains('ffmpeg-dialog')) {
+                const cancelBtn = modal.querySelector('.cancel');
+                if (cancelBtn) cancelBtn.click();
+                else document.body.removeChild(modal);
             } else {
                 document.body.removeChild(modal);
             }
@@ -231,6 +235,76 @@ function likeFolder(folderPath, event) {
     dataManager.likes.increment(folderPath);
     updateLikeButton(folderPath);
     showToast(getRandomMsg('like'), 'success');
+}
+
+// 显示 FFMPEG 对话框
+function showFfmpegDialog(videoPath, callback) {
+    const dialog = document.createElement('div');
+    dialog.className = 'ffmpeg-dialog';
+    
+    const videoName = path.basename(videoPath);
+    
+    dialog.innerHTML = `
+        <div class="ffmpeg-dialog-content">
+            <div class="ffmpeg-dialog-title">✂️ 复制切片命令</div>
+            <div class="ffmpeg-dialog-subtitle">${videoName}</div>
+            
+            <div class="ffmpeg-input-group">
+                <label>开始时间 (Start Time)</label>
+                <input type="text" id="ffmpeg-start-time" class="ffmpeg-input" value="00:00:00" placeholder="00:00:00">
+            </div>
+            
+            <div class="ffmpeg-input-group">
+                <label>结束时间 (End Time)</label>
+                <input type="text" id="ffmpeg-end-time" class="ffmpeg-input" value="00:01:00" placeholder="00:00:00">
+            </div>
+            
+            <div class="ffmpeg-dialog-actions">
+                <button class="ffmpeg-dialog-btn cancel">取消</button>
+                <button class="ffmpeg-dialog-btn confirm">复制并关闭</button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(dialog);
+    
+    const startInput = dialog.querySelector('#ffmpeg-start-time');
+    const endInput = dialog.querySelector('#ffmpeg-end-time');
+    const cancelBtn = dialog.querySelector('.cancel');
+    const confirmBtn = dialog.querySelector('.confirm');
+    
+    startInput.focus();
+    startInput.select();
+    
+    const closeDialog = () => {
+        dialog.classList.add('out');
+        setTimeout(() => {
+            if (dialog.parentNode) {
+                document.body.removeChild(dialog);
+            }
+        }, 300);
+    };
+    
+    cancelBtn.onclick = closeDialog;
+    
+    confirmBtn.onclick = () => {
+        const startTime = startInput.value.trim() || '00:00:00';
+        const endTime = endInput.value.trim() || '00:01:00';
+        
+        callback(startTime, endTime);
+        closeDialog();
+    };
+    
+    // 允许回车确认
+    [startInput, endInput].forEach(input => {
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                confirmBtn.click();
+            } else if (e.key === 'Escape') {
+                cancelBtn.click();
+            }
+        });
+    });
 }
 
 // 点踩文件夹
@@ -411,9 +485,12 @@ function createFolderItem(folder) {
             copyBtn.innerHTML = '复制切片命令';
             copyBtn.onclick = (e) => {
                 e.stopPropagation();
-                const { clipboard } = require('electron');
-                clipboard.writeText(ffmpegCmd);
-                showToast('FFMPEG 命令已复制', 'success');
+                showFfmpegDialog(v, (start, end) => {
+                    const finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -c copy "${outputPath}"`;
+                    const { clipboard } = require('electron');
+                    clipboard.writeText(finalCmd);
+                    showToast('FFMPEG 命令已复制 (自定义时间)', 'success');
+                });
             };
             cmdRow.appendChild(copyBtn);
             videoContainer.appendChild(cmdRow);
@@ -988,6 +1065,8 @@ function showMovieDeepDialog(folderPath) {
     content.style.maxWidth = '90vw';
     content.style.width = '1100px';
     content.style.padding = '0'; 
+    content.style.display = 'flex';
+    content.style.flexDirection = 'column';
     
     // 点击内容区外部关闭
     dialog.onclick = (e) => {
@@ -998,7 +1077,7 @@ function showMovieDeepDialog(folderPath) {
     
     const wrapper = document.createElement('div');
     wrapper.className = 'detail-wrapper';
-    wrapper.style.maxHeight = '90vh';
+    wrapper.style.flex = '1';
     wrapper.style.overflowY = 'auto';
     wrapper.style.padding = '20px';
 
@@ -1013,9 +1092,21 @@ function showMovieDeepDialog(folderPath) {
         if (expandBtn) expandBtn.style.display = 'none';
     }
 
+    // 🏆 核心改进：提取按钮到最底层固定
+    const actions = folderItem.querySelector('.card-actions');
+    if (actions) {
+        actions.style.background = 'var(--bg-card)';
+        actions.style.marginTop = '0';
+        actions.style.borderTop = '1px solid var(--border-color)';
+        actions.style.borderRadius = '0 0 20px 20px';
+        actions.style.padding = '16px 30px';
+        folderItem.removeChild(actions);
+    }
+
     wrapper.appendChild(folderItem);
-    
     content.appendChild(wrapper);
+    if (actions) content.appendChild(actions); // 将按钮作为 dialog 的页脚
+
     dialog.appendChild(content);
     document.body.appendChild(dialog);
 }
