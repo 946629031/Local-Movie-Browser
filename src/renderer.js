@@ -219,6 +219,35 @@ function formatDateTime(timestamp) {
     return `${y}-${m}-${d}`;
 }
 
+// 获取视频时长 (秒)
+async function getVideoDuration(videoPath) {
+    return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+            const duration = video.duration;
+            resolve(duration);
+        };
+        video.onerror = () => {
+            resolve(0);
+        };
+        // 转换路径为 file 协议
+        video.src = `file:///${videoPath.replace(/\\/g, '/')}`;
+        
+        // 设置超时，防止某些格式卡死
+        setTimeout(() => resolve(0), 2000);
+    });
+}
+
+// 秒转 HH:MM:SS
+function formatSecondsToTime(seconds) {
+    if (!seconds || isNaN(seconds) || seconds <= 0) return '00:01:00';
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+}
+
 // 更新打开按钮
 function updateOpenButton(folderPath) {
     const openButton = document.querySelector(`.open-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
@@ -238,11 +267,12 @@ function likeFolder(folderPath, event) {
 }
 
 // 显示 FFMPEG 对话框
-function showFfmpegDialog(videoPath, callback) {
+function showFfmpegDialog(videoPath, defaultDuration, callback) {
     const dialog = document.createElement('div');
     dialog.className = 'ffmpeg-dialog';
     
     const videoName = path.basename(videoPath);
+    const initialEndTime = defaultDuration || '00:01:00';
     
     dialog.innerHTML = `
         <div class="ffmpeg-dialog-content">
@@ -256,7 +286,7 @@ function showFfmpegDialog(videoPath, callback) {
             
             <div class="ffmpeg-input-group">
                 <label>结束时间 (End Time)</label>
-                <input type="text" id="ffmpeg-end-time" class="ffmpeg-input" value="00:01:00" placeholder="00:00:00">
+                <input type="text" id="ffmpeg-end-time" class="ffmpeg-input" value="${initialEndTime}" placeholder="00:00:00">
             </div>
             
             <div class="ffmpeg-dialog-actions">
@@ -289,7 +319,7 @@ function showFfmpegDialog(videoPath, callback) {
     
     confirmBtn.onclick = () => {
         const startTime = startInput.value.trim() || '00:00:00';
-        const endTime = endInput.value.trim() || '00:01:00';
+        const endTime = endInput.value.trim() || initialEndTime;
         
         callback(startTime, endTime);
         closeDialog();
@@ -410,6 +440,25 @@ function createFolderItem(folder) {
         card.appendChild(previewContainer);
     }
 
+    // 🎨 UI 改进：如果图片较多，创建一个“展开图库”按钮
+    let globalExpandBtn = null;
+    if (images.length > 8) {
+        globalExpandBtn = document.createElement('button');
+        globalExpandBtn.className = 'action-btn expand-all-btn';
+        globalExpandBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
+        globalExpandBtn.innerHTML = '🔽 展开图库';
+        globalExpandBtn.onclick = (e) => {
+            e.stopPropagation();
+            const isCollapsed = previewContainer.classList.toggle('collapsed');
+            globalExpandBtn.innerHTML = isCollapsed ? '🔽 展开图库' : '🔼 收起图库';
+            if (isCollapsed) {
+                setTimeout(() => {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 50);
+            }
+        };
+    }
+
     // 列表模式下的视频列表改进展示 (保持原样)
     if (videos.length > 0) {
         const videoList = document.createElement('div');
@@ -433,23 +482,9 @@ function createFolderItem(folder) {
             nameSpan.textContent = `• ${vName}`;
             videoItem.appendChild(nameSpan);
 
-            // 当图片较多时，在第一个视频的播放按钮左边显示“展开”
-            if (vIndex === 0 && images.length > 8) {
-                const expandBtn = document.createElement('button');
-                expandBtn.className = 'action-btn';
-                expandBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
-                expandBtn.innerHTML = '🔽 展开图库';
-                expandBtn.onclick = () => {
-                    const isCollapsed = previewContainer.classList.toggle('collapsed');
-                    expandBtn.innerHTML = isCollapsed ? '🔽 展开图库' : '🔼 收起图库';
-                    
-                    if (isCollapsed) {
-                        setTimeout(() => {
-                            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 50);
-                    }
-                };
-                videoItem.appendChild(expandBtn);
+            // 如果有按钮，塞到第一个视频这一行
+            if (vIndex === 0 && globalExpandBtn) {
+                videoItem.appendChild(globalExpandBtn);
             }
 
             const playBtn = document.createElement('button');
@@ -483,14 +518,28 @@ function createFolderItem(folder) {
             const copyBtn = document.createElement('button');
             copyBtn.className = 'copy-cmd-btn';
             copyBtn.innerHTML = '复制切片命令';
-            copyBtn.onclick = (e) => {
+            copyBtn.onclick = async (e) => {
                 e.stopPropagation();
-                showFfmpegDialog(v, (start, end) => {
-                    const finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -c copy "${outputPath}"`;
-                    const { clipboard } = require('electron');
-                    clipboard.writeText(finalCmd);
-                    showToast('FFMPEG 命令已复制 (自定义时间)', 'success');
-                });
+                
+                // UX 增强：加载中提示
+                const originalBtnText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '⌛ 计算时长...';
+                copyBtn.disabled = true;
+                
+                try {
+                    const durationSec = await getVideoDuration(v);
+                    const durationStr = formatSecondsToTime(durationSec);
+                    
+                    showFfmpegDialog(v, durationStr, (start, end) => {
+                        const finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -c copy "${outputPath}"`;
+                        const { clipboard } = require('electron');
+                        clipboard.writeText(finalCmd);
+                        showToast('FFMPEG 命令已复制 (自定义时间)', 'success');
+                    });
+                } finally {
+                    copyBtn.innerHTML = originalBtnText;
+                    copyBtn.disabled = false;
+                }
             };
             cmdRow.appendChild(copyBtn);
             videoContainer.appendChild(cmdRow);
@@ -498,6 +547,12 @@ function createFolderItem(folder) {
             videoList.appendChild(videoContainer);
         });
         card.appendChild(videoList);
+    } else if (globalExpandBtn) {
+        // --- 核心修正：当没有视频，但图片超过 8 张时，在此处补上“展开图库”按钮 ---
+        const expandRow = document.createElement('div');
+        expandRow.style.padding = '0 20px 15px';
+        expandRow.appendChild(globalExpandBtn);
+        card.appendChild(expandRow);
     }
 
     // 卡片底部操作栏
