@@ -51,6 +51,14 @@ module.exports = {
     get defaultCollection() {
         return configManager.get('defaultCollection');
     },
+    
+    // 布局列数
+    get layoutColumns() {
+        return configManager.get('layoutColumns');
+    },
+    set layoutColumns(value) {
+        configManager.set('layoutColumns', value);
+    },
 
     // 暴露保存方法
     save() {

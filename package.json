@@ -12,12 +12,13 @@
   },
   "keywords": [],
   "license": "ISC",
-  "dependencies": {},
+  "dependencies": {
+    "pinyin-pro": "^3.28.0"
+  },
   "devDependencies": {
     "electron": "^33.0.2",
     "electron-builder": "^24.13.3"
   },
-
   "build": {
     "appId": "com.antigravity.localmoviebrowser",
     "productName": "Local Movie Browser",

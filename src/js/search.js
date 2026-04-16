@@ -1,4 +1,5 @@
 const path = require('path');
+const dataManager = require('./dataManager');
 
 // 计算文件夹名称与搜索关键词的匹配度
 function calculateMatchScore(folderPath, keyword) {
@@ -9,6 +10,22 @@ function calculateMatchScore(folderPath, keyword) {
     const keywordChars = keywordLower.split('');
     let score = 0;
     
+    // --- 🏷️ 标签与演员权重增强 (本次新增) ---
+    // 演员完全匹配：加分极高，确保“作品页”效果
+    const actors = dataManager.actors.getActors(folderPath);
+    if (actors.some(a => a.toLowerCase() === keywordLower)) {
+        score += 20000;
+    } else if (actors.some(a => a.toLowerCase().includes(keywordLower))) {
+        score += 5000;
+    }
+
+    // 收藏页/分类匹配：
+    const collections = dataManager.favorites.getCollections(folderPath);
+    if (collections.some(c => c.toLowerCase() === keywordLower)) {
+        score += 15000;
+    }
+    // -------------------------------------
+
     // 完全匹配：最高分 10000
     if (folderName === keywordLower) {
         return 10000;

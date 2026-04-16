@@ -19,10 +19,154 @@ class AppState {
         this.scrollToNextButton = null;
         this.scrollToTopButton = null;
         this.scrollHandler = null;
+        this.toastContainer = null;
+        this.tooltip = null; 
+        this.longTimeUnopenedFolders = []; 
+        this.isScanning = false; // 新增：正在扫描状态
     }
 }
 
 const appState = new AppState();
+
+// --- UX 增强：Tooltip 提示系统 ---
+function initTooltip() {
+    if (!appState.tooltip) {
+        appState.tooltip = document.createElement('div');
+        appState.tooltip.className = 'custom-tooltip';
+        document.body.appendChild(appState.tooltip);
+        
+        document.addEventListener('mousemove', (e) => {
+            if (appState.tooltip.classList.contains('show')) {
+                appState.tooltip.style.left = e.clientX + 'px';
+                appState.tooltip.style.top = e.clientY + 'px';
+            }
+        });
+    }
+}
+
+function handleTooltipEvents(element, text) {
+    element.addEventListener('mouseenter', () => {
+        initTooltip();
+        appState.tooltip.innerText = text;
+        appState.tooltip.classList.add('show');
+    });
+    
+    element.addEventListener('mouseleave', () => {
+        if (appState.tooltip) {
+            appState.tooltip.classList.remove('show');
+        }
+    });
+}
+
+// --- UX 增强：调皮话语池 ---
+const UX_MESSAGES = {
+    like: [
+        "眼光真不错，这片子我也爱看！😎",
+        "好评收到！我也觉得这电影封神了。✨",
+        "这就帮您贴上好片标签，嘿嘿。🚀",
+        "心有灵犀啊，这就是我们要找的！🎬",
+        "点赞成功！这就去给它打个大红花。🌹"
+    ],
+    dislike: [
+        "没关系，烂片这就给您屏蔽掉！🗑️",
+        "这种片子确实不配占据您的视野。🤮",
+        "懂了懂了，以后尽量少推这种。🚫",
+        "哎呀，辣眼睛！这就帮您记仇了。😡",
+        "撤退！这电影不看也罢。💨"
+    ],
+    favorite: [
+        "明白，已经在您的私人宝库里放好了！🏰",
+        "这就是您的心头好了吧？已记录。📒",
+        "收藏成功！下次找它一秒钟的事。⭐",
+        "这文件夹真有牌面，进收藏夹啦！💎",
+        "宝藏发现！这就帮您存进保险箱。🔐"
+    ],
+    open: [
+        "冲冲冲！这部片子真的绝。🔥",
+        "文件夹已为您搬开，请进！🚪",
+        "准备好零食，电影要开始啦。🍿",
+        "这就为您直达现场！🎬",
+        "动作真快！文件夹已闪现。⚡"
+    ]
+};
+
+function getRandomMsg(type) {
+    const messages = UX_MESSAGES[type];
+    return messages[Math.floor(Math.random() * messages.length)];
+}
+
+// --- UX 增强：Toast 提示系统 ---
+function showToast(message, type = 'info') {
+    if (!appState.toastContainer) {
+        appState.toastContainer = document.createElement('div');
+        appState.toastContainer.className = 'toast-container';
+        document.body.appendChild(appState.toastContainer);
+    }
+    
+    // 限制最多显示数量（例如 2 个）
+    const maxToasts = 2;
+    while (appState.toastContainer.children.length >= maxToasts) {
+        appState.toastContainer.removeChild(appState.toastContainer.firstChild);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = 'toast-item';
+    const icon = type === 'success' ? '✅' : (type === 'error' ? '❌' : 'ℹ️');
+    toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+    
+    appState.toastContainer.appendChild(toast);
+    
+    // 3秒后自动淡出并移除
+    setTimeout(() => {
+        toast.classList.add('out');
+        setTimeout(() => {
+            if (toast.parentNode === appState.toastContainer) {
+                appState.toastContainer.removeChild(toast);
+            }
+        }, 400); // 增加动画预留时间
+    }, 3000);
+}
+
+// 导出到全局供其他模块调用
+window.showToast = showToast;
+
+// --- UX 增强：全局键盘快捷键 ---
+window.addEventListener('keydown', (e) => {
+    // 1. ESC 关闭所有弹出层
+    if (e.key === 'Escape') {
+        const modal = document.querySelector('.image-modal, .favorite-dialog, .ffmpeg-dialog');
+        if (modal) {
+            // 如果有特定的关闭逻辑则调用，否则直接移除
+            if (modal.classList.contains('image-modal')) {
+                imageViewer.closeImageModal();
+            } else if (modal.classList.contains('ffmpeg-dialog')) {
+                const cancelBtn = modal.querySelector('.cancel');
+                if (cancelBtn) cancelBtn.click();
+                else document.body.removeChild(modal);
+            } else {
+                document.body.removeChild(modal);
+            }
+            showToast('已关闭弹窗');
+        }
+    }
+    
+    // 2. 方向键翻页 (仅在主列表模式且无弹窗时生效)
+    if (!document.querySelector('.image-modal, .favorite-dialog, .settings-dialog')) {
+        if (e.key === 'ArrowLeft') {
+            if (appState.currentPage > 0) {
+                appState.currentPage--;
+                displayContent();
+                showToast(`跳转至第 ${appState.currentPage + 1} 页`);
+            }
+        } else if (e.key === 'ArrowRight') {
+            if (appState.currentPage < appState.totalPages - 1) {
+                appState.currentPage++;
+                displayContent();
+                showToast(`跳转至第 ${appState.currentPage + 1} 页`);
+            }
+        }
+    }
+});
 
 // 初始化数据与 UI
 dataManager.initAllData();
@@ -40,6 +184,7 @@ uiComponents.initSearchBar((keyword) => {
 
 uiComponents.initPagination(() => {
     appState.currentPage = 0;
+    appState.longTimeUnopenedFolders = []; // 清空随机缓存，实现“点击即洗牌”
     displayContent();
 }, (page) => {
     appState.currentPage = page;
@@ -74,6 +219,35 @@ function formatDateTime(timestamp) {
     return `${y}-${m}-${d}`;
 }
 
+// 获取视频时长 (秒)
+async function getVideoDuration(videoPath) {
+    return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+            const duration = video.duration;
+            resolve(duration);
+        };
+        video.onerror = () => {
+            resolve(0);
+        };
+        // 转换路径为 file 协议
+        video.src = `file:///${videoPath.replace(/\\/g, '/')}`;
+        
+        // 设置超时，防止某些格式卡死
+        setTimeout(() => resolve(0), 2000);
+    });
+}
+
+// 秒转 HH:MM:SS
+function formatSecondsToTime(seconds) {
+    if (!seconds || isNaN(seconds) || seconds <= 0) return '00:01:00';
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+}
+
 // 更新打开按钮
 function updateOpenButton(folderPath) {
     const openButton = document.querySelector(`.open-btn[data-folder-path="${CSS.escape(folderPath)}"]`);
@@ -89,6 +263,78 @@ function likeFolder(folderPath, event) {
     if (event) event.stopPropagation();
     dataManager.likes.increment(folderPath);
     updateLikeButton(folderPath);
+    showToast(getRandomMsg('like'), 'success');
+}
+
+// 显示 FFMPEG 对话框
+function showFfmpegDialog(videoPath, defaultDuration, callback) {
+    const dialog = document.createElement('div');
+    dialog.className = 'ffmpeg-dialog';
+    
+    const videoName = path.basename(videoPath);
+    const initialEndTime = defaultDuration || '00:01:00';
+    
+    dialog.innerHTML = `
+        <div class="ffmpeg-dialog-content">
+            <div class="ffmpeg-dialog-title">✂️ 复制切片命令</div>
+            <div class="ffmpeg-dialog-subtitle">${videoName}</div>
+            
+            <div class="ffmpeg-input-group">
+                <label>开始时间 (Start Time)</label>
+                <input type="text" id="ffmpeg-start-time" class="ffmpeg-input" value="00:00:00" placeholder="00:00:00">
+            </div>
+            
+            <div class="ffmpeg-input-group">
+                <label>结束时间 (End Time)</label>
+                <input type="text" id="ffmpeg-end-time" class="ffmpeg-input" value="${initialEndTime}" placeholder="00:00:00">
+            </div>
+            
+            <div class="ffmpeg-dialog-actions">
+                <button class="ffmpeg-dialog-btn cancel">取消</button>
+                <button class="ffmpeg-dialog-btn confirm">复制并关闭</button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(dialog);
+    
+    const startInput = dialog.querySelector('#ffmpeg-start-time');
+    const endInput = dialog.querySelector('#ffmpeg-end-time');
+    const cancelBtn = dialog.querySelector('.cancel');
+    const confirmBtn = dialog.querySelector('.confirm');
+    
+    startInput.focus();
+    startInput.select();
+    
+    const closeDialog = () => {
+        dialog.classList.add('out');
+        setTimeout(() => {
+            if (dialog.parentNode) {
+                document.body.removeChild(dialog);
+            }
+        }, 300);
+    };
+    
+    cancelBtn.onclick = closeDialog;
+    
+    confirmBtn.onclick = () => {
+        const startTime = startInput.value.trim() || '00:00:00';
+        const endTime = endInput.value.trim() || initialEndTime;
+        
+        callback(startTime, endTime);
+        closeDialog();
+    };
+    
+    // 允许回车确认
+    [startInput, endInput].forEach(input => {
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                confirmBtn.click();
+            } else if (e.key === 'Escape') {
+                cancelBtn.click();
+            }
+        });
+    });
 }
 
 // 点踩文件夹
@@ -96,6 +342,7 @@ function dislikeFolder(folderPath, event) {
     if (event) event.stopPropagation();
     dataManager.dislikes.increment(folderPath);
     updateDislikeButton(folderPath);
+    showToast(getRandomMsg('dislike'));
 }
 
 // 创建文件夹项 (兼容网格与列表)
@@ -110,16 +357,47 @@ function createFolderItem(folder) {
     const formattedSize = fileSystem.formatFileSize(folderSize);
     const openCount = dataManager.openCounts.getCount(folder);
 
+    // UX 增强：卡片在创建时应用渐入效果
+    card.classList.add('fade-in');
+    
+    // UX 增强：双击卡片直接打开文件夹 (排除按钮点击)
+    card.ondblclick = (e) => {
+        // 如果点到了按钮或按钮内的元素，不触发打开操作
+        if (e.target.closest('.action-btn')) {
+            return;
+        }
+        dataManager.openCounts.increment(folder);
+        updateOpenButton(folder);
+        fileSystem.openFolder(folder);
+        showToast(getRandomMsg('open'), 'success');
+    };
+
     // 卡片头部
     const header = document.createElement('div');
     header.className = 'card-header';
-    header.innerHTML = `
-        <div class="card-title" title="${folderName}">${folderName}</div>
-        <div class="card-meta">
-            <span class="badge">${formattedSize}</span>
-            <span class="badge">${creationTime}</span>
-        </div>
-    `;
+    
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.title = folderName;
+    title.innerText = folderName;
+    header.appendChild(title);
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+    
+    const sizeBadge = document.createElement('span');
+    sizeBadge.className = 'badge';
+    sizeBadge.innerText = formattedSize;
+    handleTooltipEvents(sizeBadge, '文件夹占用硬盘空间');
+    
+    const timeBadge = document.createElement('span');
+    timeBadge.className = 'badge';
+    timeBadge.innerText = creationTime;
+    handleTooltipEvents(timeBadge, '文件夹在您的电脑上创建的时间');
+    
+    meta.appendChild(sizeBadge);
+    meta.appendChild(timeBadge);
+    header.appendChild(meta);
     card.appendChild(header);
 
     // 图片和视频
@@ -162,6 +440,25 @@ function createFolderItem(folder) {
         card.appendChild(previewContainer);
     }
 
+    // 🎨 UI 改进：如果图片较多，创建一个“展开图库”按钮
+    let globalExpandBtn = null;
+    if (images.length > 8) {
+        globalExpandBtn = document.createElement('button');
+        globalExpandBtn.className = 'action-btn expand-all-btn';
+        globalExpandBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
+        globalExpandBtn.innerHTML = '🔽 展开图库';
+        globalExpandBtn.onclick = (e) => {
+            e.stopPropagation();
+            const isCollapsed = previewContainer.classList.toggle('collapsed');
+            globalExpandBtn.innerHTML = isCollapsed ? '🔽 展开图库' : '🔼 收起图库';
+            if (isCollapsed) {
+                setTimeout(() => {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 50);
+            }
+        };
+    }
+
     // 列表模式下的视频列表改进展示 (保持原样)
     if (videos.length > 0) {
         const videoList = document.createElement('div');
@@ -173,45 +470,89 @@ function createFolderItem(folder) {
         const videosToShow = isList ? videos : videos.slice(0, 2);
         videosToShow.forEach((v, vIndex) => {
             const vName = path.basename(v);
+            const videoContainer = document.createElement('div');
+            videoContainer.style.marginBottom = '2px';
+
             const videoItem = document.createElement('div');
-            videoItem.style.cssText = 'margin-bottom:2px; display:flex; align-items:center; gap:8px;';
+            videoItem.style.cssText = 'display:flex; align-items:center; gap:8px; padding:0 20px;';
             
             const nameSpan = document.createElement('span');
-            nameSpan.style.cssText = 'white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;';
+            nameSpan.style.cssText = 'white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; font-size:0.8rem; color:var(--text-secondary);';
             nameSpan.title = vName;
             nameSpan.textContent = `• ${vName}`;
             videoItem.appendChild(nameSpan);
 
-            // 当图片较多时，在第一个视频的播放按钮左边显示“展开”
-            if (vIndex === 0 && images.length > 8) {
-                const expandBtn = document.createElement('button');
-                expandBtn.className = 'action-btn';
-                expandBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
-                expandBtn.innerHTML = '🔽 展开图库';
-                expandBtn.onclick = () => {
-                    const isCollapsed = previewContainer.classList.toggle('collapsed');
-                    expandBtn.innerHTML = isCollapsed ? '🔽 展开图库' : '🔼 收起图库';
-                    
-                    // 当点击收起时，丝滑滚动回到卡片头部
-                    if (isCollapsed) {
-                        setTimeout(() => {
-                            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 50); // 给个微小的延迟，让高度变换更自然
-                    }
-                };
-                videoItem.appendChild(expandBtn);
+            // 如果有按钮，塞到第一个视频这一行
+            if (vIndex === 0 && globalExpandBtn) {
+                videoItem.appendChild(globalExpandBtn);
             }
 
             const playBtn = document.createElement('button');
             playBtn.className = 'action-btn';
             playBtn.style.cssText = 'padding:2px 8px; font-size:11px;';
             playBtn.textContent = '播放';
-            playBtn.onclick = () => window.openVideo(v);
+            playBtn.onclick = () => {
+                dataManager.openCounts.increment(folder);
+                updateOpenButton(folder);
+                window.openVideo(v);
+            };
             videoItem.appendChild(playBtn);
+            videoContainer.appendChild(videoItem);
 
-            videoList.appendChild(videoItem);
+            // FFMPEG 命令复制栏
+            const ext = path.extname(v);
+            const base = path.basename(v, ext);
+            const dir = path.dirname(v);
+            const outputPath = path.join(dir, base + '_剪辑' + ext);
+            const ffmpegCmd = `ffmpeg -ss 00:00:00 -i "${v}" -to 00:37:49 -c copy "${outputPath}"`;
+
+            const cmdRow = document.createElement('div');
+            cmdRow.className = 'ffmpeg-row';
+            
+            const cmdText = document.createElement('span');
+            cmdText.className = 'ffmpeg-cmd';
+            cmdText.textContent = ffmpegCmd;
+            cmdText.title = ffmpegCmd;
+            cmdRow.appendChild(cmdText);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'copy-cmd-btn';
+            copyBtn.innerHTML = '复制切片命令';
+            copyBtn.onclick = async (e) => {
+                e.stopPropagation();
+                
+                // UX 增强：加载中提示
+                const originalBtnText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '⌛ 计算时长...';
+                copyBtn.disabled = true;
+                
+                try {
+                    const durationSec = await getVideoDuration(v);
+                    const durationStr = formatSecondsToTime(durationSec);
+                    
+                    showFfmpegDialog(v, durationStr, (start, end) => {
+                        const finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -c copy "${outputPath}"`;
+                        const { clipboard } = require('electron');
+                        clipboard.writeText(finalCmd);
+                        showToast('FFMPEG 命令已复制 (自定义时间)', 'success');
+                    });
+                } finally {
+                    copyBtn.innerHTML = originalBtnText;
+                    copyBtn.disabled = false;
+                }
+            };
+            cmdRow.appendChild(copyBtn);
+            videoContainer.appendChild(cmdRow);
+
+            videoList.appendChild(videoContainer);
         });
         card.appendChild(videoList);
+    } else if (globalExpandBtn) {
+        // --- 核心修正：当没有视频，但图片超过 8 张时，在此处补上“展开图库”按钮 ---
+        const expandRow = document.createElement('div');
+        expandRow.style.padding = '0 20px 15px';
+        expandRow.appendChild(globalExpandBtn);
+        card.appendChild(expandRow);
     }
 
     // 卡片底部操作栏
@@ -237,6 +578,7 @@ function createFolderItem(folder) {
         dataManager.openCounts.increment(folder);
         updateOpenButton(folder);
         fileSystem.openFolder(folder);
+        showToast(getRandomMsg('open'), 'success');
     };
 
     const likeBtn = document.createElement('button');
@@ -274,68 +616,70 @@ function createFolderItem(folder) {
     return card;
 }
 
+// 后台扫描函数
+function startBackgroundScan(isManual = false) {
+    if (appState.isScanning) return;
+    appState.isScanning = true;
+    
+    if (isManual) {
+        showToast('🔄 正在深度整理资源，请稍后...', 'info');
+    }
+
+    // 后台异步执行扫描
+    setTimeout(() => {
+        try {
+            const newFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
+            fileSystem.saveFoldersToFile(newFolders);
+            dataManager.indexAllFolders(newFolders);
+            
+            appState.allFolders = newFolders;
+            appState.isScanning = false;
+            
+            // 只有手动刷新或原结果为空时才弹成功提示
+            if (isManual) {
+                showToast('✅ 扫描完成，全站数据已同步', 'success');
+            }
+            
+            // 静默更新 UI 
+            displayContent();
+        } catch (e) {
+            console.error('后台扫描失败:', e);
+            appState.isScanning = false;
+        }
+    }, 200);
+}
+
 // 显示内容
 function displayContent() {
     const contentDiv = document.getElementById('content');
     
+    // 检查路径配置，如果为空则引导用户设置
+    if (!config.directoryPaths || config.directoryPaths.length === 0) {
+        contentDiv.innerHTML = `
+            <div class="startup-welcome">
+                <div class="empty-state-icon">👋</div>
+                <h2>欢迎使用 Local Movie Browser</h2>
+                <p>您尚未添加任何扫描目录。请点击下方的按钮或侧边栏底部的“软件设置”来开始您的发现之旅。</p>
+                <button class="action-btn primary" style="padding: 12px 30px; font-size: 16px;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
+            </div>
+        `;
+        return;
+    }
+
+    if (appState.allFolders.length === 0) {
+        contentDiv.innerHTML = `
+            <div class="empty-state fade-in">
+                <div class="empty-state-icon">🔍</div>
+                <h2>正在探索资源中...</h2>
+                <p>扫描完成后将自动展示内容，请稍等片刻。</p>
+            </div>
+        `;
+        return;
+    }
+
     // 恢复分页控件显示 (如果是从随机模式切换回来)
     if (uiComponents.paginationDiv) {
         uiComponents.paginationDiv.style.display = 'flex';
-    }
-    
-    if (appState.allFolders.length === 0) {
-        // 检查路径配置，如果为空则引导用户设置
-        if (!config.directoryPaths || config.directoryPaths.length === 0) {
-            contentDiv.innerHTML = `
-                <div class="startup-welcome">
-                    <h2>👋 欢迎使用 Local Movie Browser</h2>
-                    <p>您尚未添加任何扫描目录。请点击下方的“设置”或侧边栏底部的“软件设置”来开始。</p>
-                    <button class="action-btn primary" style="margin: 20px auto;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 立即去设置</button>
-                </div>
-            `;
-            return;
-        }
-
-        // 显示加载遮罩
-        const loading = document.createElement('div');
-        loading.className = 'loading-overlay';
-        loading.innerHTML = `
-            <div class="loading-spinner"></div>
-            <div class="loading-text">正在深层扫描影片资源...</div>
-        `;
-        document.body.appendChild(loading);
-
-        // 为了让 UI 渲染出 Loading，使用 setTimeout
-        setTimeout(() => {
-            appState.allFolders = fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
-            fileSystem.saveFoldersToFile(appState.allFolders);
-            dataManager.indexAllFolders(appState.allFolders);
-            
-            // 移除加载遮罩并渲染
-            document.body.removeChild(loading);
-            
-            if (appState.allFolders.length === 0) {
-                contentDiv.innerHTML = `
-                    <div class="startup-welcome">
-                        <h2>🔍 未发现有效内容</h2>
-                        <p>在指定的目录中没有找到包含影片或图片的文件夹。</p>
-                        <button class="action-btn" style="margin: 20px auto;" onclick="require('./js/ui/components').showSettingsModal()">⚙️ 重新检查设置</button>
-                    </div>
-                `;
-            } else {
-                // 扫描完成后，重新触发 UI 的初始化以刷新侧边栏分类
-                uiComponents.initPagination(() => {
-                    appState.currentPage = 0;
-                    displayContent();
-                }, (page) => {
-                    appState.currentPage = page;
-                    displayContent();
-                });
-                displayContent();
-            }
-        }, 50);
-
-        return;
     }
 
     let foldersToUse = (uiComponents.searchKeyword && uiComponents.searchKeyword.trim() !== '') 
@@ -374,19 +718,25 @@ function displayContent() {
     } else if (uiComponents.sortMode === 'recent-open') {
         foldersToUse = [...foldersToUse].sort((a, b) => dataManager.openCounts.getLastOpenTime(b) - dataManager.openCounts.getLastOpenTime(a));
     } else if (uiComponents.sortMode === 'long-time-unopened') {
-        foldersToUse = [...foldersToUse].sort((a, b) => {
-            const openA = dataManager.openCounts.getCount(a);
-            const openB = dataManager.openCounts.getCount(b);
+        // 如果缓存为空，则重新生成随机排序
+        if (!appState.longTimeUnopenedFolders || appState.longTimeUnopenedFolders.length === 0) {
+            const neverOpened = foldersToUse.filter(f => dataManager.openCounts.getCount(f) === 0);
+            const opened = foldersToUse.filter(f => dataManager.openCounts.getCount(f) > 0);
             
-            // 优先：从未打开过 (openCount === 0)
-            if (openA === 0 && openB > 0) return -1;
-            if (openB === 0 && openA > 0) return 1;
+            // 随机洗牌从未打开过的
+            const shuffledNever = [...neverOpened].sort(() => Math.random() - 0.5);
             
-            // 如果都未打开或都打开过，则按创建时间升序排（越久远越靠前）
-            const timeA = dataManager.utils.getBirthtime(a);
-            const timeB = dataManager.utils.getBirthtime(b);
-            return timeA - timeB;
-        });
+            // 已打开过的按打开次数排序，次数一样的随机
+            const shuffledOpened = [...opened].sort((a, b) => {
+                const countA = dataManager.openCounts.getCount(a);
+                const countB = dataManager.openCounts.getCount(b);
+                if (countA !== countB) return countA - countB;
+                return Math.random() - 0.5;
+            });
+            
+            appState.longTimeUnopenedFolders = [...shuffledNever, ...shuffledOpened];
+        }
+        foldersToUse = appState.longTimeUnopenedFolders;
     }
     
     appState.totalPages = Math.ceil(foldersToUse.length / config.pagination.foldersPerPage);
@@ -399,7 +749,10 @@ function displayContent() {
 
     contentDiv.innerHTML = '';
     const container = document.createElement('div');
-    container.className = uiComponents.viewMode === 'grid' ? 'folder-grid' : 'folder-grid list-view';
+    const cols = config.layoutColumns || 1;
+    container.className = uiComponents.viewMode === 'grid' 
+        ? `folder-grid cols-${cols}` 
+        : 'folder-grid list-view';
 
     foldersToDisplay.forEach(folder => {
         container.appendChild(createFolderItem(folder));
@@ -518,8 +871,20 @@ function displayShuffleMode() {
 
     // 获取随机洗牌后的列表
     if (shuffleFolders.length === 0) {
+        if (!appState.allFolders || appState.allFolders.length === 0) {
+            contentDiv.innerHTML = '<div class="empty-state"><h2>尚未发现可推荐的内容</h2><p>请先在设置中添加目录并等待扫描完成。</p></div>';
+            return;
+        }
         shuffleFolders = [...appState.allFolders].sort(() => Math.random() - 0.5);
         shuffleIndex = 0;
+    }
+
+    // 确保悬浮提示元素存在
+    if (!document.getElementById('shuffle-title-tooltip')) {
+        const tooltip = document.createElement('div');
+        tooltip.id = 'shuffle-title-tooltip';
+        tooltip.style.cssText = 'position:fixed; z-index:1000; background:rgba(0,0,0,0.8); color:white; padding:5px 10px; border-radius:4px; pointer-events:none; opacity:0; transition:opacity 0.2s; white-space:nowrap; font-size:12px;';
+        document.body.appendChild(tooltip);
     }
 
     let container = contentDiv.querySelector('.shuffle-container');
@@ -557,8 +922,8 @@ function displayShuffleMode() {
         controls.className = 'shuffle-controls';
 
         const prevNav = document.createElement('button');
-        prevNav.className = 'shuffle-nav-btn';
-        prevNav.innerHTML = '⬅️';
+        prevNav.className = 'shuffle-nav-btn shuffle-prev-btn';
+        prevNav.innerHTML = '‹';
         prevNav.onclick = () => {
             shuffleIndex = (shuffleIndex - 1 + shuffleFolders.length) % shuffleFolders.length;
             displayShuffleMode();
@@ -569,8 +934,10 @@ function displayShuffleMode() {
         interestBtn.innerHTML = '❤️ 感兴趣';
         interestBtn.onclick = (e) => {
             e.stopPropagation();
-            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], 'interested');
-            // 只刷新当前视图以显示新生成的兴趣标签，不修改索引
+            const current = dataManager.interest.getInterest(shuffleFolders[shuffleIndex]);
+            // 如果已经是感兴趣，再次点击则撤销 (设为 null)
+            const newValue = current === 'interested' ? null : 'interested';
+            dataManager.interest.setInterest(shuffleFolders[shuffleIndex], newValue);
             displayShuffleMode();
         };
 
@@ -595,19 +962,22 @@ function displayShuffleMode() {
         };
 
         const nextNav = document.createElement('button');
-        nextNav.className = 'shuffle-nav-btn';
-        nextNav.innerHTML = '➡️';
+        nextNav.className = 'shuffle-nav-btn shuffle-next-btn';
+        nextNav.innerHTML = '›';
         nextNav.onclick = () => {
             shuffleIndex = (shuffleIndex + 1) % shuffleFolders.length;
             displayShuffleMode();
         };
 
-        controls.appendChild(prevNav);
+        // 将控制按钮放入底部栏
         controls.appendChild(interestBtn);
         controls.appendChild(notInterestBtn);
         controls.appendChild(noImgBtn);
-        controls.appendChild(nextNav);
         container.appendChild(controls);
+
+        // 导航按钮改为绝对定位，作为容器的直接子元素
+        container.appendChild(prevNav);
+        container.appendChild(nextNav);
 
         contentDiv.appendChild(container);
         carousel = container.querySelector('.shuffle-carousel');
@@ -633,10 +1003,12 @@ function displayShuffleMode() {
         const card = slots[item.slotIdx];
         const folder = shuffleFolders[item.idx];
         
-        // 仅在内容变化时重新渲染卡片内部 (优化性能)
-        if (card.dataset.folder !== folder) {
+        // 仅在内容变化或兴趣状态变化时重新渲染卡片内部
+        const currentInterest = dataManager.interest.getInterest(folder);
+        if (card.dataset.folder !== folder || card.dataset.interest !== String(currentInterest)) {
             updateCardContent(card, folder);
             card.dataset.folder = folder;
+            card.dataset.interest = String(currentInterest);
         }
         
         // 【修复】点击事件必须每次都更新映射，因为同一个卡片槽在切换时会从 prev 变成 active
@@ -667,9 +1039,23 @@ function updateCardContent(card, folder) {
     
     if (thumb) {
         const img = document.createElement('img');
-        img.src = `file://${thumb}`;
+        img.src = `file:///${thumb.replace(/\\/g, '/')}`;
         img.className = 'card-thumb';
         card.appendChild(img);
+    }
+
+    // 新增：右上角兴趣标志
+    const interest = dataManager.interest.getInterest(folder);
+    if (interest) {
+        const tag = document.createElement('div');
+        tag.className = `interest-tag ${interest}`;
+        const labels = {
+            'interested': '❤️',
+            'not-interested': '💤',
+            'no-image': '🖼️'
+        };
+        tag.innerText = labels[interest] || '';
+        card.appendChild(tag);
     }
 
     const info = document.createElement('div');
@@ -680,6 +1066,22 @@ function updateCardContent(card, folder) {
     title.className = 'card-title';
     title.innerText = folderName;
     info.appendChild(title);
+
+    const folderSize = fileSystem.getFolderSize(folder);
+    const formattedSize = fileSystem.formatFileSize(folderSize);
+    const creationTime = fileSystem.getFolderCreationTime(folder);
+
+    const sizeTag = document.createElement('div');
+    sizeTag.className = 'info-tag';
+    sizeTag.innerHTML = `📦 ${formattedSize}`;
+    handleTooltipEvents(sizeTag, '这个文件夹占用了多大的硬盘空间');
+    info.appendChild(sizeTag);
+    
+    const timeTag = document.createElement('div');
+    timeTag.className = 'info-tag';
+    timeTag.innerHTML = `🕒 ${creationTime}`;
+    handleTooltipEvents(timeTag, '这是文件夹在您的电脑上创建的时间');
+    info.appendChild(timeTag);
 
     // 提示逻辑
     card.onmouseenter = () => {
@@ -701,16 +1103,7 @@ function updateCardContent(card, folder) {
         if (tooltip) tooltip.style.opacity = '0';
     };
 
-    const interest = dataManager.interest.getInterest(folder);
-    if (interest) {
-        const tag = document.createElement('div');
-        tag.className = `interest-tag ${interest}`;
-        let text = '✨ 感兴趣';
-        if (interest === 'not-interested') text = '💤 没兴趣';
-        if (interest === 'no-image') text = '🖼️ 没图片';
-        tag.innerText = text;
-        card.appendChild(tag);
-    }
+
 
     card.appendChild(info);
 }
@@ -723,10 +1116,12 @@ function showMovieDeepDialog(folderPath) {
     dialog.className = 'favorite-dialog';
     
     const content = document.createElement('div');
-    content.className = 'favorite-dialog-content';
+    content.className = 'favorite-dialog-content detail-dialog';
     content.style.maxWidth = '90vw';
-    content.style.width = '1200px';
-    content.style.padding = '0'; // 内部卡片自带padding
+    content.style.width = '1100px';
+    content.style.padding = '0'; 
+    content.style.display = 'flex';
+    content.style.flexDirection = 'column';
     
     // 点击内容区外部关闭
     dialog.onclick = (e) => {
@@ -736,9 +1131,10 @@ function showMovieDeepDialog(folderPath) {
     };
     
     const wrapper = document.createElement('div');
-    wrapper.style.maxHeight = '80vh';
+    wrapper.className = 'detail-wrapper';
+    wrapper.style.flex = '1';
     wrapper.style.overflowY = 'auto';
-    wrapper.style.padding = '30px';
+    wrapper.style.padding = '20px';
 
     const folderItem = createFolderItem(folderPath);
     
@@ -751,24 +1147,49 @@ function showMovieDeepDialog(folderPath) {
         if (expandBtn) expandBtn.style.display = 'none';
     }
 
-    wrapper.appendChild(folderItem);
-    
-    const closeBtn = document.createElement('button');
-    closeBtn.innerText = '关闭详情';
-    closeBtn.className = 'favorite-close-btn';
-    closeBtn.style.margin = '20px';
-    closeBtn.style.width = 'calc(100% - 40px)';
-    closeBtn.onclick = () => document.body.removeChild(dialog);
+    // 🏆 核心改进：提取按钮到最底层固定
+    const actions = folderItem.querySelector('.card-actions');
+    if (actions) {
+        actions.style.background = 'var(--bg-card)';
+        actions.style.marginTop = '0';
+        actions.style.borderTop = '1px solid var(--border-color)';
+        actions.style.borderRadius = '0 0 20px 20px';
+        actions.style.padding = '16px 30px';
+        folderItem.removeChild(actions);
+    }
 
+    wrapper.appendChild(folderItem);
     content.appendChild(wrapper);
-    content.appendChild(closeBtn);
+    if (actions) content.appendChild(actions); // 将按钮作为 dialog 的页脚
+
     dialog.appendChild(content);
     document.body.appendChild(dialog);
 }
 
-// 全局函数（供HTML调用）
+// 全局函数（供外部调用）
 window.openVideo = fileSystem.openVideo;
+window.startRescan = () => startBackgroundScan(true);
 
-// 初始化
+// --- 初始加载流程：秒开机制 ---
+
+// 1. 尝试从缓存文件获取上一次的结果
+try {
+    const fs = require('fs');
+    if (fs.existsSync(config.dataFiles.output)) {
+        const data = fs.readFileSync(config.dataFiles.output, 'utf-8');
+        if (data) {
+            appState.allFolders = data.split('\n').filter(f => f.trim() !== '');
+            dataManager.indexAllFolders(appState.allFolders);
+            console.log(`成功从缓存恢复了 ${appState.allFolders.length} 个文件夹`);
+        }
+    }
+} catch (e) {
+    console.warn('读取启动缓存失败，将触发正常扫描流程');
+}
+
+// 2. 立即启动首次渲染（如果有缓存即秒开，否则显示等待提示）
 displayContent();
+
+// 3. 渲染完成后，立即启动后台扫描以更新数据
+startBackgroundScan(false);
 

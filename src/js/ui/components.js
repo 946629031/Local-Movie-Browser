@@ -29,6 +29,17 @@ class UIComponents {
         const topBar = document.getElementById('topBar');
         if (!topBar) return;
 
+        // 添加应用菜单按钮 (三横线)
+        const menuBtn = document.createElement('button');
+        menuBtn.className = 'menu-btn';
+        menuBtn.innerHTML = '☰';
+        menuBtn.title = '打开应用菜单';
+        menuBtn.onclick = () => {
+            const { ipcRenderer } = require('electron');
+            ipcRenderer.send('show-app-menu');
+        };
+        topBar.appendChild(menuBtn);
+
         this.searchBar = document.createElement('div');
         this.searchBar.className = 'search-wrapper';
         
@@ -450,7 +461,10 @@ class UIComponents {
             <h3>📂 扫描目录管理</h3>
             <p class="settings-hint">应用将递归扫描以下文件夹中的影片和图片。</p>
             <div id="settings-path-list" class="settings-path-list"></div>
-            <button id="add-path-btn" class="action-btn primary" style="margin-top:10px;">➕ 添加扫描目录</button>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button id="add-path-btn" class="action-btn primary" style="flex:1;">➕ 添加扫描目录</button>
+                <button onclick="window.startRescan()" class="action-btn" style="flex:1;">🔄 强制重新扫描</button>
+            </div>
         `;
         body.appendChild(pathSection);
 
@@ -463,6 +477,15 @@ class UIComponents {
             <div class="settings-row">
                 <label>每页显示文件夹数量:</label>
                 <input type="number" id="setting-page-size" value="${config.pagination.foldersPerPage}" min="1" max="100" class="search-input settings-input-number" style="width:100px;">
+            </div>
+            <div class="settings-row" style="margin-top:10px;">
+                <label>网格模式显示列数:</label>
+                <select id="setting-layout-cols" class="search-input" style="width:120px; padding: 4px 12px;">
+                    <option value="1" ${config.layoutColumns == 1 ? 'selected' : ''}>1 列 (全宽)</option>
+                    <option value="2" ${config.layoutColumns == 2 ? 'selected' : ''}>2 列</option>
+                    <option value="3" ${config.layoutColumns == 3 ? 'selected' : ''}>3 列 (网格)</option>
+                    <option value="4" ${config.layoutColumns == 4 ? 'selected' : ''}>4 列</option>
+                </select>
             </div>
             <div class="settings-row" style="margin-top:10px;">
                 <label>外部播放器路径:</label>
@@ -617,7 +640,13 @@ class UIComponents {
             config.pagination.foldersPerPage = pageSize;
         }
 
-        // 2. 保存分类名
+        // 2. 保存布局列数
+        const layoutCols = parseInt(document.getElementById('setting-layout-cols').value);
+        if (layoutCols > 0) {
+            config.layoutColumns = layoutCols;
+        }
+
+        // 3. 保存分类名
         const catInputs = document.querySelectorAll('.cat-input');
         const newCats = [...config.fixedCollections];
         catInputs.forEach(input => {
@@ -633,11 +662,13 @@ class UIComponents {
         // 保存到文件 (config.js 会自动保存通过 setter)
         config.save();
 
-        // 关闭弹窗并刷新主界面
-        document.body.removeChild(dialog);
-        
-        // 强制重新加载
-        location.reload(); 
+        showToast('设置已成功保存，正在重新加载...', 'success');
+
+        // 关闭弹窗并稍后刷新主界面
+        setTimeout(() => {
+            document.body.removeChild(dialog);
+            location.reload(); 
+        }, 800);
     }
 }
 

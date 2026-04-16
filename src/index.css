@@ -44,8 +44,9 @@ body {
 
 /* 布局结构 */
 .app-container {
-    display: flex;
     min-height: 100vh;
+    width: 100%;
+    position: relative;
 }
 
 .sidebar {
@@ -55,7 +56,7 @@ body {
     left: 0;
     top: 0;
     z-index: 100;
-    padding: 24px 12px;
+    padding: 34px 12px 24px; /* 增加顶部内边距，避开关闭按钮区域 */
     background: var(--bg-sidebar);
     backdrop-filter: var(--glass-blur);
     border-right: 1px solid var(--border-color);
@@ -63,13 +64,31 @@ body {
     flex-direction: column;
     gap: 8px;
     overflow-y: auto;
-    scrollbar-width: none; }
+    scrollbar-width: none;
+    -webkit-app-region: drag; /* 支持拖拽窗口 */
+}
+
+.sidebar > * {
+    -webkit-app-region: no-drag; /* 侧边栏子元素不触发拖拽 */
+}
 
 .main-content {
-    flex: 1;
     margin-left: 200px;
     padding: 80px 40px 40px;
     transition: margin-left var(--transition-slow);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    /* 确保宽度正确：自动填充剩余空间，但不超过 100% 减去边距 */
+    width: auto; 
+}
+
+#content {
+    flex: 1;
+    width: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
 }
 
 .app-container.sidebar-mini .sidebar {
@@ -102,21 +121,25 @@ body {
 }
 
 .sidebar-toggle {
-    background: rgba(255, 255, 255, 0.05);
-    border: none;
-    color: var(--text-secondary);
-    padding: 8px;
+    background: transparent; /* 背景透明 */
+    border: 1px solid transparent;
+    color: var(--text-muted); /* 文字/图标颜色更淡 */
+    padding: 6px;
     border-radius: 8px;
     cursor: pointer;
-    margin-bottom: 20px;
+    margin-bottom: 12px;
     display: flex;
     justify-content: center;
     transition: var(--transition-fast);
+    opacity: 0.6; /* 降低不透明度 */
+    font-size: 0.8rem;
 }
 
 .sidebar-toggle:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05); /* 仅在悬停时显示微弱背景 */
     color: white;
+    opacity: 1;
+    border-color: var(--border-color);
 }
 
 .top-bar {
@@ -132,6 +155,34 @@ body {
     background: var(--bg-topbar);
     backdrop-filter: var(--glass-blur);
     border-bottom: 1px solid var(--border-color);
+    -webkit-app-region: drag; /* 支持拖拽窗口 */
+}
+
+.top-bar > * {
+    -webkit-app-region: no-drag; /* 顶部栏子元素不触发拖拽 */
+}
+
+/* 菜单按钮样式 */
+.menu-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 20px;
+    padding: 8px;
+    margin-right: 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+}
+
+.menu-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
 }
 
 /* 搜索栏重塑 */
@@ -180,6 +231,24 @@ body {
     border-color: var(--accent-emerald);
     background: rgba(255, 255, 255, 0.08);
     box-shadow: 0 0 0 4px var(--accent-emerald-glow);
+}
+
+/* 修复下拉框样式在暗色模式下的可见性 */
+select.search-input {
+    background-color: #1a1a1d; /* 使用不透明背景 */
+    cursor: pointer;
+    appearance: none; /* 移除某些系统的默认样式 */
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='white' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: calc(100% - 12px) center;
+    padding-right: 32px !important;
+}
+
+select.search-input option {
+    background-color: #1a1a1d;
+    color: white;
+    padding: 10px;
 }
 
 /* 兴趣排序子菜单 */
@@ -267,11 +336,24 @@ body {
     color: white;
 }
 
-/* 列表视图模式 (全宽) */
+/* 文件夹布局列表 (响应式网格支撑) */
+.folder-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols, 1), 1fr);
+    gap: 32px;
+    width: 100%;
+}
+
+.folder-grid.cols-1 { --grid-cols: 1; }
+.folder-grid.cols-2 { --grid-cols: 2; }
+.folder-grid.cols-3 { --grid-cols: 3; }
+.folder-grid.cols-4 { --grid-cols: 4; }
+
+/* 列表视图模式 (覆盖网格) */
 .folder-grid.list-view {
     display: flex;
     flex-direction: column;
-    gap: 32px;
+    gap: 20px;
 }
 
 .folder-grid.list-view .folder-card {
@@ -384,9 +466,10 @@ body {
     border-radius: 10px;
     cursor: pointer;
     transition: var(--transition-fast);
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 8px;
     font-size: 0.9rem;
 }
 
@@ -434,6 +517,191 @@ body {
 .action-btn.favorite.active:hover {
     background: rgba(255, 204, 0, 0.2);
     border-color: #ffcc00;
+}
+
+/* 分页器布局优化 */
+.pagination-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 30px 0 50px;
+    padding: 0 20px;
+}
+
+/* FFMPEG 命令复制栏 - 极致简化版 */
+.ffmpeg-row {
+    margin: 0 20px 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    padding: 2px 0;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+}
+
+.ffmpeg-cmd {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.3; /* 仅隐约可见 */
+    transition: opacity 0.3s;
+}
+
+.ffmpeg-row:hover .ffmpeg-cmd {
+    opacity: 0.8;
+}
+
+.copy-cmd-btn {
+    background: transparent;
+    border: none;
+    color: var(--accent-emerald);
+    padding: 0;
+    cursor: pointer;
+    font-size: 0.65rem;
+    opacity: 0.5;
+    transition: all 0.2s;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.copy-cmd-btn:hover {
+    opacity: 1;
+    text-shadow: 0 0 5px var(--accent-emerald-glow);
+}
+
+/* FFMPEG 对话框样式 */
+.ffmpeg-dialog {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(12px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10005;
+    animation: fadeIn 0.3s ease;
+}
+
+.ffmpeg-dialog-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    padding: 30px;
+    border-radius: 20px;
+    width: 400px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    animation: slideUp 0.3s ease;
+}
+
+.ffmpeg-dialog-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: white;
+    text-align: center;
+    margin-bottom: 5px;
+}
+
+.ffmpeg-dialog-subtitle {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    text-align: center;
+    margin-bottom: 10px;
+    word-break: break-all;
+}
+
+.ffmpeg-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ffmpeg-input-group label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.ffmpeg-input {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px;
+    color: white;
+    font-family: 'Consolas', monospace;
+    font-size: 1rem;
+    transition: var(--transition-fast);
+}
+
+.ffmpeg-input:focus {
+    outline: none;
+    border-color: var(--accent-emerald);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.ffmpeg-dialog-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.ffmpeg-dialog-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition-fast);
+    border: none;
+}
+
+.ffmpeg-dialog-btn.cancel {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+}
+
+.ffmpeg-dialog-btn.cancel:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}
+
+.ffmpeg-dialog-btn.confirm {
+    background: var(--accent-emerald);
+    color: var(--bg-main);
+}
+
+.ffmpeg-dialog-btn.confirm:hover {
+    filter: brightness(1.1);
+    transform: translateY(-2px);
+}
+
+.ffmpeg-dialog.out {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.ffmpeg-dialog.out .ffmpeg-dialog-content {
+    transform: translateY(20px);
+    transition: transform 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
 }
 
 /* 分页器布局优化 */
@@ -611,6 +879,7 @@ body {
     justify-content: center;
     align-items: center;
     z-index: 10002;
+    overflow: hidden; /* 核心：防止弹窗产生多余滚动条 */
 }
 
 .favorite-dialog-content {
@@ -618,12 +887,30 @@ body {
     border: 1px solid var(--border-color);
     padding: 30px;
     border-radius: 20px;
-    width: fit-content;
-    min-width: 480px;
+    width: 80vw;
+    min-width: 80vw;
     max-width: 90vw;
-    max-height: 85vh; /* 限制高度在视口内 */
-    overflow-y: auto; /* 超出显示滚动条 */
+    max-height: 90vh; /* 提升高度到 90% */
+    overflow-y: auto; 
+    overflow-x: hidden; /* 消除横向滚动条 */
     box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.detail-dialog {
+    padding: 0 !important;
+    overflow: hidden;
+}
+
+.detail-dialog .folder-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+}
+
+.detail-wrapper::-webkit-scrollbar {
+    width: 6px;
 }
 
 .favorite-dialog-content h3 {
@@ -681,6 +968,8 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: 4px; /* 间距缩小一半 */
+    align-content: flex-start; /* 防止在有最小高度时垂直拉伸标签 */
+    align-items: flex-start;   /* 确保标签保持自身高度 */
 }
 
 .favorite-collection-btn {
@@ -751,30 +1040,98 @@ body {
     opacity: 0.7;
 }
 
-.favorite-new-collection {
-    margin-top: 24px;
+/* 统一搜索/创建 容器 */
+.filter-and-create-wrapper {
     display: flex;
-    gap: 10px;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    margin-left: 10px;
 }
 
-.favorite-new-input {
+.unified-input-wrapper {
+    position: relative;
     flex: 1;
-    background: rgba(0,0,0,0.2);
+    display: flex;
+    align-items: center;
+}
+
+.favorite-filter-input {
+    background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border-color);
-    padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: 8px;
+    padding: 10px 34px 10px 14px;
+    color: white;
+    font-size: 0.95rem;
+    width: 100%;
+    box-sizing: border-box;
+    transition: var(--transition-fast);
+}
+
+.favorite-filter-input:focus {
+    outline: none;
+    border-color: var(--accent-emerald);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 2px var(--accent-emerald-glow);
+}
+
+.favorite-filter-clear {
+    position: absolute;
+    right: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 18px;
+    opacity: 0.5;
+    transition: var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+}
+
+.favorite-filter-clear:hover {
+    opacity: 1;
     color: white;
 }
 
-.favorite-create-btn {
-    padding: 10px 16px;
+/* 统一创建按钮 */
+.favorite-create-btn-unified {
+    padding: 10px 20px;
     background: var(--accent-emerald);
     color: var(--bg-main);
     border: none;
-    border-radius: 10px;
-    font-weight: 600;
+    border-radius: 8px;
     cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    transition: var(--transition-fast);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
+
+.favorite-create-btn-unified:hover {
+    transform: translateY(-1px);
+    background: #10b981; /* 稍微深一点的翡翠色 */
+    box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+}
+
+.favorite-create-btn-unified:active {
+    transform: translateY(0);
+}
+
+.favorite-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 24px 0 16px;
+}
+
+.favorite-label-row .favorite-label {
+    margin: 0;
+}
+
+
 
 .favorite-close-btn {
     width: 100%;
@@ -814,7 +1171,7 @@ body {
 .shuffle-card {
     position: absolute;
     width: 450px;
-    height: 650px; /* 增加卡片高度 */
+    height: 650px;
     transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
     border-radius: 24px;
@@ -825,7 +1182,6 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* 移除 animation，通过 JS 在首次进入时添加，或仅保留位移感 */
 }
 
 @keyframes shuffleReveal {
@@ -956,24 +1312,32 @@ body {
 }
 
 .shuffle-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
     width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    font-size: 24px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--border-color);
+    height: 100px; /* 改为稍微细长的药丸型或保持圆形，此处为呼应那种“侧边悬浮感” */
+    background: rgba(255, 255, 255, 0.05);
+    border: none;
     color: white;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     transition: var(--transition-fast);
+    z-index: 150;
+    font-size: 60px;
+    font-weight: 200;
+    border-radius: 12px;
 }
 
 .shuffle-nav-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: var(--accent-emerald);
+    background: rgba(255, 255, 255, 0.12);
+    transform: translateY(-50%) scale(1.05);
 }
+
+.shuffle-prev-btn { left: 40px; }
+.shuffle-next-btn { right: 40px; }
 
 .interest-tag {
     position: absolute;
@@ -983,6 +1347,7 @@ body {
     border-radius: 50px;
     font-size: 0.75rem;
     font-weight: 600;
+    z-index: 20; /* 确保在图片和标题之上 */
 }
 
 .interest-tag.interested {
@@ -1118,4 +1483,263 @@ body {
 .settings-input-number::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
+}
+/* --- UX 体验增强扩展样式 --- */
+
+/* 1. 卡片 3D 悬浮效果升级 */
+.folder-card {
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), 
+                box-shadow 0.4s ease, 
+                border-color 0.3s ease;
+}
+
+.folder-card:hover {
+    transform: translateY(-10px) rotateX(2deg) rotateY(1deg);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 
+                0 0 25px var(--accent-emerald-glow);
+}
+
+/* 2. 全局淡入动画 */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in {
+    animation: fadeIn 0.4s ease forwards;
+}
+
+/* 3. Toast 消息提示 */
+.toast-container {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 99999;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    perspective: 1000px; /* 增加视距提升 3D 感 */
+}
+
+.toast-item {
+    background: rgba(10, 10, 12, 0.85);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: none; /* 移除硬描边 */
+    color: white;
+    padding: 12px 28px;
+    border-radius: 50px;
+    font-size: 15px;
+    font-weight: 500;
+    /* 改为柔和的发光阴影 */
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 
+                0 0 15px rgba(0, 245, 212, 0.2); 
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    will-change: transform, opacity;
+    animation: toastIn 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) forwards;
+    pointer-events: auto;
+}
+
+@keyframes toastIn {
+    0% { 
+        opacity: 0; 
+        transform: translate3d(0, 50px, 0) scale(0.7) rotateX(-15deg); 
+    }
+    60% { 
+        transform: translate3d(0, -5px, 0) scale(1.03) rotateX(5deg); 
+    }
+    100% { 
+        opacity: 1; 
+        transform: translate3d(0, 0, 0) scale(1) rotateX(0deg); 
+    }
+}
+
+.toast-item.out {
+    animation: toastOut 0.5s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes toastOut {
+    0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, -40px, 0) scale(0.8) rotateX(15deg); }
+}
+
+/* 4. 空状态美化 (Empty States) */
+.empty-state, .startup-welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 100px 40px;
+    text-align: center;
+    animation: fadeIn 0.6s ease forwards;
+}
+
+.empty-state-icon, .startup-welcome h2::before {
+    display: block;
+    font-size: 80px;
+    margin-bottom: 24px;
+    filter: drop-shadow(0 0 20px var(--accent-emerald-glow));
+}
+
+.startup-welcome h2 {
+    font-size: 2.5rem;
+    color: white;
+    margin-bottom: 20px;
+}
+
+.startup-welcome p {
+    color: var(--text-secondary);
+    font-size: 1.1rem;
+    max-width: 600px;
+    margin-bottom: 30px;
+}
+
+/* 5. 跟随鼠标的悬浮提示 (Tooltip) */
+.custom-tooltip {
+    position: fixed;
+    z-index: 100000;
+    background: rgba(15, 15, 20, 0.95);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--accent-emerald);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    pointer-events: none;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+    transform: translate(15px, 15px);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    white-space: nowrap;
+}
+
+.custom-tooltip.show {
+    opacity: 1;
+}
+
+.actor-select-dialog {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 21000;
+    backdrop-filter: blur(8px);
+}
+
+.actor-select-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    padding: 30px;
+    border-radius: 20px;
+    width: 70vw;
+    min-width: 600px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.8);
+    position: relative;
+    backdrop-filter: var(--glass-blur);
+}
+
+.actor-search-wrapper {
+    position: relative;
+    display: flex;
+    gap: 12px;
+}
+
+.actor-search-input {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-color);
+    padding: 14px 18px;
+    border-radius: 12px;
+    color: white;
+    font-size: 1.1rem;
+    outline: none;
+    transition: all var(--transition-fast);
+}
+
+.actor-search-input:focus {
+    border-color: var(--accent-blue);
+    background: rgba(59, 130, 246, 0.05);
+    box-shadow: 0 0 15px rgba(59, 130, 246, 0.15);
+}
+
+.actor-tag-cloud {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px;
+    min-height: 200px;
+    align-content: flex-start;
+}
+
+.actor-tag-cloud::-webkit-scrollbar {
+    width: 6px;
+}
+
+.actor-tag-cloud::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+}
+
+.actor-select-confirm-btn {
+    background: var(--accent-blue);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.actor-select-confirm-btn:hover {
+    filter: brightness(1.2);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(59, 130, 246, 0.3);
+}
+
+.actor-empty-trigger {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.15);
+    color: var(--text-secondary);
+    padding: 10px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all var(--transition-fast);
+    width: fit-content;
+}
+
+.actor-empty-trigger:hover {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+    background: rgba(59, 130, 246, 0.08);
+}
+
+.actor-section-container {
+    padding: 20px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    margin-top: 10px;
 }
