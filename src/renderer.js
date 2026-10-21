@@ -4,6 +4,7 @@ const config = require('./js/config');
 const dataManager = require('./js/dataManager');
 const fileSystem = require('./js/fileSystem');
 const search = require('./js/search');
+const screenshot = require('./js/screenshot');
 const uiComponents = require('./js/ui/components');
 const favoriteDialog = require('./js/ui/favoriteDialog');
 const shortcutTooltip = require('./js/ui/shortcutTooltip');
@@ -129,6 +130,41 @@ function showToast(message, type = 'info') {
 
 // 导出到全局供其他模块调用
 window.showToast = showToast;
+
+// --- 通用确认弹窗 ---
+function showConfirmDialog({ title, message, confirmText = '确认', cancelText = '取消' }) {
+    return new Promise((resolve) => {
+        const dialog = document.createElement('div');
+        dialog.className = 'ffmpeg-dialog confirm-dialog';
+        dialog.innerHTML = `
+            <div class="ffmpeg-dialog-content">
+                <div class="ffmpeg-dialog-title">${title}</div>
+                <div class="confirm-dialog-message">${message}</div>
+                <div class="ffmpeg-dialog-actions">
+                    <button class="ffmpeg-dialog-btn cancel">${cancelText}</button>
+                    <button class="ffmpeg-dialog-btn confirm">${confirmText}</button>
+                </div>
+            </div>
+        `;
+
+        let closed = false;
+        const close = (result) => {
+            if (closed) return;
+            closed = true;
+            dialog.classList.add('out');
+            setTimeout(() => dialog.remove(), 300);
+            resolve(result);
+        };
+
+        dialog.querySelector('.cancel').onclick = () => close(false);
+        dialog.querySelector('.confirm').onclick = () => close(true);
+        dialog.addEventListener('click', (event) => {
+            if (event.target === dialog) close(false);
+        });
+
+        document.body.appendChild(dialog);
+    });
+}
 
 // --- UX 增强：全局键盘快捷键 ---
 window.addEventListener('keydown', (e) => {
@@ -563,6 +599,68 @@ function createFolderItem(folder) {
     const leftGroup = document.createElement('div');
     leftGroup.style.display = 'flex';
     leftGroup.style.gap = '8px';
+
+    // 📷 自动截图按钮
+    const shotBtn = document.createElement('button');
+    shotBtn.className = 'action-btn screenshot-btn';
+    shotBtn.setAttribute('data-folder-path', folder);
+    shotBtn.innerHTML = images.length > 0 ? '📷 重新生成截图' : '📷 生成截图';
+    shotBtn.onclick = async (e) => {
+        e.stopPropagation();
+        if (shotBtn.disabled) return;
+
+        const currentFiles = fileSystem.getFilesInFolder(folder);
+        if (currentFiles.videos.length === 0) {
+            showToast('该文件夹内没有视频文件', 'error');
+            return;
+        }
+
+        // 已有图片时先确认，避免误覆盖
+        if (currentFiles.images.length > 0) {
+            const confirmed = await showConfirmDialog({
+                title: '重新生成截图？',
+                message: '该文件夹已有图片，将删除之前自动生成的截图并重新生成。你自己添加的图片不会被删除。',
+                confirmText: '重新生成'
+            });
+            if (!confirmed) return;
+        }
+
+        const originalHTML = shotBtn.innerHTML;
+        shotBtn.disabled = true;
+        shotBtn.classList.add('loading');
+
+        try {
+            const summary = await screenshot.generateForFolder(folder, {
+                onProgress: (progress) => {
+                    shotBtn.innerHTML = progress.videoTotal > 1
+                        ? `⌛ 生成中 ${progress.videoIndex}/${progress.videoTotal}`
+                        : `⌛ 生成中 ${progress.shot}/${progress.shotTotal}`;
+                }
+            });
+
+            // 局部刷新本卡片，让新截图立刻出现在图库里
+            if (summary.generated > 0) {
+                card.replaceWith(createFolderItem(folder));
+            }
+
+            if (summary.generated > 0) {
+                const extra = [];
+                if (summary.skipped > 0) extra.push(`跳过 ${summary.skipped} 个视频`);
+                if (summary.errors.length > 0) extra.push(`${summary.errors.length} 个失败`);
+                showToast(`✅ 已生成 ${summary.generated} 张截图${extra.length ? '（' + extra.join('，') + '）' : ''}`, 'success');
+            } else if (summary.skipped > 0) {
+                showToast(`⏭️ ${summary.skipped} 个视频时长过短或无法读取，已跳过`, 'info');
+            } else {
+                showToast('生成截图失败: ' + (summary.errors[0] || '未知错误'), 'error');
+            }
+        } catch (error) {
+            showToast('生成截图失败: ' + error.message, 'error');
+            shotBtn.innerHTML = originalHTML;
+            shotBtn.disabled = false;
+            shotBtn.classList.remove('loading');
+        }
+    };
+    leftGroup.appendChild(shotBtn);
 
     // 右侧功能按钮组 (改为包含：打开、点赞、踩、收藏)
     const rightGroup = document.createElement('div');

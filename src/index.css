@@ -519,6 +519,36 @@ select.search-input option {
     border-color: #ffcc00;
 }
 
+/* 📷 自动截图按钮 */
+.action-btn.screenshot-btn {
+    color: var(--accent-emerald);
+    border-color: rgba(0, 245, 212, 0.25);
+}
+
+.action-btn.screenshot-btn:hover {
+    background: rgba(0, 245, 212, 0.1);
+    border-color: var(--accent-emerald);
+    color: var(--accent-emerald);
+}
+
+.action-btn.screenshot-btn:disabled {
+    opacity: 0.65;
+    cursor: progress;
+}
+
+.action-btn.screenshot-btn.loading {
+    border-color: var(--accent-emerald);
+    box-shadow: 0 0 12px var(--accent-emerald-glow);
+}
+
+.confirm-dialog-message {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    text-align: center;
+    word-break: break-word;
+}
+
 /* 分页器布局优化 */
 .pagination-container {
     display: flex;
