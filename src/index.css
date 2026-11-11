@@ -404,6 +404,16 @@ select.search-input option {
     word-break: break-all;
 }
 
+.card-match-file {
+    margin: -2px 0 8px;
+    font-size: 0.8rem;
+    color: var(--accent-emerald);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.85;
+}
+
 .card-meta {
     display: flex;
     gap: 12px;

@@ -418,6 +418,17 @@ function createFolderItem(folder) {
     title.innerText = folderName;
     header.appendChild(title);
 
+    // 如果命中原因是文件夹内的视频文件名，显示具体匹配到的文件
+    const hasKeyword = uiComponents.searchKeyword && uiComponents.searchKeyword.trim() !== '';
+    const matchedFile = hasKeyword ? search.getMatchedFileName(folder) : null;
+    if (matchedFile) {
+        const matchLine = document.createElement('div');
+        matchLine.className = 'card-match-file';
+        matchLine.title = matchedFile;
+        matchLine.innerText = `🎬 匹配：${matchedFile}`;
+        header.appendChild(matchLine);
+    }
+
     const meta = document.createElement('div');
     meta.className = 'card-meta';
     
@@ -731,6 +742,8 @@ function startBackgroundScan(isManual = false) {
             dataManager.indexAllFolders(newFolders);
             
             appState.allFolders = newFolders;
+            // 扫描完成后重建视频名索引，确保新增/删除的视频能被搜索到
+            search.buildVideoIndex(newFolders);
             appState.isScanning = false;
             
             // 只有手动刷新或原结果为空时才弹成功提示

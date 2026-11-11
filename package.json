@@ -7,8 +7,11 @@
   "main": "main.js",
   "scripts": {
     "dev": "npx electron main.js",
+    "test": "node --test test/search.test.js",
     "build": "electron-builder build --windows",
-    "dist": "electron-builder build --windows"
+    "dist": "electron-builder build --windows",
+    "build:mac": "electron-builder build --mac --arm64",
+    "build:mac-x64": "electron-builder build --mac --x64"
   },
   "keywords": [],
   "license": "ISC",
@@ -36,6 +39,18 @@
         "nsis"
       ],
       "icon": "build/icon.ico"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.video",
+      "identity": null
     },
     "nsis": {
       "oneClick": false,
