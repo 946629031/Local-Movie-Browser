@@ -1783,3 +1783,41 @@ select.search-input option {
     border-top: 1px solid rgba(255, 255, 255, 0.05);
     margin-top: 10px;
 }
+
+/* 6. 滚动到底部时出现的「下一页」按钮 */
+.scroll-to-next-btn {
+    position: fixed;
+    left: 50%;
+    bottom: 36px;
+    z-index: 9000;
+    padding: 14px 36px;
+    border: 1px solid var(--accent-emerald);
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.96), rgba(5, 150, 105, 0.96));
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 16px);
+    transition: opacity 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+}
+
+.scroll-to-next-btn.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+}
+
+.scroll-to-next-btn:hover {
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 24px var(--accent-emerald-glow);
+    transform: translate(-50%, -2px);
+}
+
+.scroll-to-next-btn:active {
+    transform: translate(-50%, 1px) scale(0.98);
+}

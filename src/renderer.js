@@ -514,7 +514,8 @@ function createFolderItem(folder) {
         videoList.style.color = 'var(--text-secondary)';
         videoList.innerHTML = `<div style="margin-bottom:5px; font-weight:600;">🎬 视频 (${videos.length}):</div>`;
         
-        const videosToShow = isList ? videos : videos.slice(0, 2);
+        // 无论网格还是列表模式，都展示全部视频
+        const videosToShow = videos;
         videosToShow.forEach((v, vIndex) => {
             const vName = path.basename(v);
             const videoContainer = document.createElement('div');
@@ -763,6 +764,9 @@ function startBackgroundScan(isManual = false) {
 // 显示内容
 function displayContent() {
     const contentDiv = document.getElementById('content');
+
+    // 每次重绘先清掉上一页的「下一页」按钮，避免残留
+    clearScrollToNextButton();
     
     // 检查路径配置，如果为空则引导用户设置
     if (!config.directoryPaths || config.directoryPaths.length === 0) {
@@ -881,55 +885,60 @@ function displayContent() {
     
     uiComponents.updateSortTab();
     window.scrollTo(0, 0);
+    initScrollToNextButton();
 }
 
-// 初始化滚动到底部按钮
-function initScrollToNextButton() {
+// 移除「下一页」按钮及其滚动监听
+function clearScrollToNextButton() {
     if (appState.scrollToNextButton && appState.scrollToNextButton.parentNode) {
         appState.scrollToNextButton.parentNode.removeChild(appState.scrollToNextButton);
     }
-    
+    appState.scrollToNextButton = null;
+
     if (appState.scrollHandler) {
         window.removeEventListener('scroll', appState.scrollHandler);
         appState.scrollHandler = null;
     }
-    
+}
+
+// 初始化滚动到底部按钮
+function initScrollToNextButton() {
+    clearScrollToNextButton();
+
     if (appState.currentPage >= appState.totalPages - 1 || appState.totalPages === 0) {
         return;
     }
-    
-    appState.scrollToNextButton = document.createElement('button');
-    appState.scrollToNextButton.className = 'scroll-to-next-btn';
-    appState.scrollToNextButton.innerHTML = '点击去下一页';
-    appState.scrollToNextButton.onclick = () => {
+
+    const nextButton = document.createElement('button');
+    nextButton.className = 'scroll-to-next-btn';
+    nextButton.innerHTML = '点击去下一页 ↓';
+    nextButton.title = `前往第 ${appState.currentPage + 2} 页`;
+    nextButton.onclick = () => {
         if (appState.currentPage < appState.totalPages - 1) {
             appState.currentPage++;
             displayContent();
         }
     };
-    
-    document.body.appendChild(appState.scrollToNextButton);
-    
+
+    appState.scrollToNextButton = nextButton;
+    document.body.appendChild(nextButton);
+
     let scrollTimeout;
-    appState.scrollHandler = function() {
+    appState.scrollHandler = function () {
         clearTimeout(scrollTimeout);
         scrollTimeout = setTimeout(() => {
             if (!appState.scrollToNextButton) return;
-            
+
             const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
             const windowHeight = window.innerHeight;
             const documentHeight = document.documentElement.scrollHeight;
-            
+
             const isNearBottom = scrollTop + windowHeight >= documentHeight - 150;
-            
-            if (isNearBottom && appState.currentPage < appState.totalPages - 1) {
-                appState.scrollToNextButton.style.opacity = '1';
-                appState.scrollToNextButton.style.pointerEvents = 'auto';
-            } else {
-                appState.scrollToNextButton.style.opacity = '0';
-                appState.scrollToNextButton.style.pointerEvents = 'none';
-            }
-            
+            const hasNextPage = appState.currentPage < appState.totalPages - 1;
+
+            // 滚动到底部时才显示，点击后进入下一页
+            appState.scrollToNextButton.classList.toggle('is-visible', isNearBottom && hasNextPage);
+
             if (appState.scrollToTopButton) {
                 if (scrollTop > 300) {
                     appState.scrollToTopButton.style.opacity = '1';
@@ -941,8 +950,8 @@ function initScrollToNextButton() {
             }
         }, 100);
     };
-    
-    window.addEventListener('scroll', appState.scrollHandler);
+
+    window.addEventListener('scroll', appState.scrollHandler, { passive: true });
     appState.scrollHandler();
 }
 
