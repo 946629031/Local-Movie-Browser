@@ -1,5 +1,6 @@
 // 截图生成模块
 // 使用内置 ffmpeg 从视频中自动抽取 5 张截图，保存到视频所在文件夹
+// 每次重新生成时会在 5 个分段内随机取帧，保证每次结果不同且仍覆盖全片
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -19,8 +20,7 @@ const FFMPEG_PATH = resolveBinaryPath(ffmpegInstaller.path);
 const FFPROBE_PATH = resolveBinaryPath(ffprobeInstaller.path);
 
 const VIDEO_EXTENSIONS = ['.mp4', '.avi', '.mkv', '.wmv', '.mov', '.flv'];
-const SHOT_POSITIONS = [0.1, 0.3, 0.5, 0.7, 0.9];
-const SHOT_COUNT = SHOT_POSITIONS.length;
+const SHOT_COUNT = 5;
 const SHOT_WIDTH = 1280;
 const MIN_DURATION = 5;        // 小于 5 秒的视频不抽帧
 const FRAME_TIMEOUT = 120000;  // 单张截图超时
@@ -139,12 +139,27 @@ function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// 计算抽帧时间点，限制在 [1s, 时长-1s]
+// 计算抽帧时间点：在 [1s, 时长-1s] 内均分 5 段，每段随机取一帧
+// 这样每次重新生成都会得到不同画面，同时避免集中在片头或片尾
 function getSeekTimes(duration) {
-    return SHOT_POSITIONS.map((position) => {
-        const raw = duration * position;
-        return Math.min(Math.max(raw, 1), Math.max(duration - 1, 1));
-    });
+    const start = 1;
+    const end = Math.max(duration - 1, start);
+
+    if (end <= start) {
+        return new Array(SHOT_COUNT).fill(start);
+    }
+
+    const segment = (end - start) / SHOT_COUNT;
+    const times = [];
+
+    for (let i = 0; i < SHOT_COUNT; i++) {
+        const segmentStart = start + segment * i;
+        const segmentEnd = start + segment * (i + 1);
+        const seekTime = segmentStart + Math.random() * (segmentEnd - segmentStart);
+        times.push(Number(seekTime.toFixed(2)));
+    }
+
+    return times;
 }
 
 // 生成单帧
