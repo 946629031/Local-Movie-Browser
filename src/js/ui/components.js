@@ -120,6 +120,7 @@ class UIComponents {
             { id: 'default', text: '🏠 默认', mode: 'default', icon: '🏠' },
             { id: 'likes', text: '👍 按点赞', mode: 'likes', icon: '👍' },
             { id: 'recent-open', text: '🕒 最近打开', mode: 'recent-open', icon: '🕒' },
+            { id: 'recent-added', text: '🆕 最新添加', mode: 'recent-added', icon: '🆕' },
             { id: 'long-time-unopened', text: '🏚️ 很久没看', mode: 'long-time-unopened', icon: '🏚️' },
             { id: 'shuffle', text: '🔀 随机推荐', mode: 'shuffle', icon: '🔀' }
         ];
@@ -134,6 +135,10 @@ class UIComponents {
                 this.selectedCollection = null;
                 this.updateSortTab();
                 if (onSortChange) onSortChange();
+                // “最新添加”每次点击都重新扫描一次绑定目录
+                if (tab.mode === 'recent-added' && typeof window.startRescan === 'function') {
+                    window.startRescan();
+                }
             };
             sidebar.appendChild(btn);
         });
@@ -222,6 +227,7 @@ class UIComponents {
             'default': document.getElementById('sort-tab-default'),
             'likes': document.getElementById('sort-tab-likes'),
             'recent-open': document.getElementById('sort-tab-recent-open'),
+            'recent-added': document.getElementById('sort-tab-recent-added'),
             'long-time-unopened': document.getElementById('sort-tab-long-time-unopened'),
             'shuffle': document.getElementById('sort-tab-shuffle')
         };

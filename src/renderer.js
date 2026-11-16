@@ -832,6 +832,9 @@ function displayContent() {
         }
     } else if (uiComponents.sortMode === 'recent-open') {
         foldersToUse = [...foldersToUse].sort((a, b) => dataManager.openCounts.getLastOpenTime(b) - dataManager.openCounts.getLastOpenTime(a));
+    } else if (uiComponents.sortMode === 'recent-added') {
+        // 最新添加：直接复用影片文件夹卡片，按文件夹创建时间从新到旧排序
+        foldersToUse = [...foldersToUse].sort((a, b) => dataManager.utils.getBirthtime(b) - dataManager.utils.getBirthtime(a));
     } else if (uiComponents.sortMode === 'long-time-unopened') {
         // 如果缓存为空，则重新生成随机排序
         if (!appState.longTimeUnopenedFolders || appState.longTimeUnopenedFolders.length === 0) {
