@@ -143,6 +143,28 @@ class UIComponents {
             sidebar.appendChild(btn);
         });
 
+        // 整理影片入口（批量拆分多视频文件夹）
+        const organizeBtn = document.createElement('button');
+        organizeBtn.className = 'nav-item organize-nav-btn';
+        organizeBtn.style.marginTop = '20px';
+        organizeBtn.innerHTML = `<i>🗂</i> <span>整理影片</span>`;
+        organizeBtn.onclick = () => {
+            const { showOrganizeDialog } = require('./organizeDialog');
+            const folders = (typeof window.getAllFolders === 'function')
+                ? window.getAllFolders()
+                : fileSystem.getFoldersFromMultiplePaths(config.directoryPaths);
+
+            showOrganizeDialog({
+                folders,
+                onDone: () => {
+                    if (typeof window.refreshAfterOrganize === 'function') {
+                        window.refreshAfterOrganize();
+                    }
+                }
+            });
+        };
+        sidebar.appendChild(organizeBtn);
+
         // 设置按钮 (底部)
         const settingsBtn = document.createElement('button');
         settingsBtn.className = 'nav-item settings-nav-btn';

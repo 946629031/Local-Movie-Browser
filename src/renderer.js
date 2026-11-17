@@ -10,6 +10,7 @@ const favoriteDialog = require('./js/ui/favoriteDialog');
 const shortcutTooltip = require('./js/ui/shortcutTooltip');
 const imageViewer = require('./js/ui/imageViewer');
 const webLinkDialog = require('./js/ui/webLinkDialog');
+const organizeDialog = require('./js/ui/organizeDialog');
 const styles = require('./js/styles');
 
 // 应用状态
@@ -730,6 +731,22 @@ function createFolderItem(folder) {
     };
     leftGroup.appendChild(shotBtn);
 
+    // 📦 多视频文件夹拆分入口
+    if (videos.length >= 2) {
+        const splitBtn = document.createElement('button');
+        splitBtn.className = 'action-btn split-btn';
+        splitBtn.innerText = '📦 拆分';
+        splitBtn.title = '把每个视频拆到独立子文件夹';
+        splitBtn.onclick = (e) => {
+            e.stopPropagation();
+            organizeDialog.showOrganizeDialog({
+                folders: [folder],
+                onDone: () => startBackgroundScan(false)
+            });
+        };
+        leftGroup.appendChild(splitBtn);
+    }
+
     // 右侧功能按钮组 (改为包含：打开、点赞、踩、收藏)
     const rightGroup = document.createElement('div');
     rightGroup.style.display = 'flex';
@@ -1355,6 +1372,8 @@ function showMovieDeepDialog(folderPath) {
 // 全局函数（供外部调用）
 window.openVideo = fileSystem.openVideo;
 window.startRescan = () => startBackgroundScan(true);
+window.getAllFolders = () => appState.allFolders;
+window.refreshAfterOrganize = () => startBackgroundScan(false);
 
 // --- 初始加载流程：秒开机制 ---
 
