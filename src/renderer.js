@@ -9,6 +9,7 @@ const uiComponents = require('./js/ui/components');
 const favoriteDialog = require('./js/ui/favoriteDialog');
 const shortcutTooltip = require('./js/ui/shortcutTooltip');
 const imageViewer = require('./js/ui/imageViewer');
+const webLinkDialog = require('./js/ui/webLinkDialog');
 const styles = require('./js/styles');
 
 // 应用状态
@@ -534,6 +535,60 @@ function createFolderItem(folder) {
             if (vIndex === 0 && globalExpandBtn) {
                 videoItem.appendChild(globalExpandBtn);
             }
+
+            // 🌐 每个视频独立记录一个 HTTPS 网页链接
+            const webLinkBtn = document.createElement('button');
+            webLinkBtn.className = 'action-btn video-web-btn';
+
+            const editWebLinkBtn = document.createElement('button');
+            editWebLinkBtn.className = 'action-btn video-web-edit-btn';
+            editWebLinkBtn.innerText = '✏️';
+            editWebLinkBtn.title = '编辑网页链接';
+
+            let videoWebUrl = dataManager.videoLinks.get(folder, vName);
+
+            const refreshWebLinkUI = () => {
+                const hasLink = !!videoWebUrl;
+                webLinkBtn.innerText = hasLink ? '🌐 访问网页' : '🌐 添加网页';
+                webLinkBtn.title = hasLink ? videoWebUrl : '添加网页链接';
+                webLinkBtn.classList.toggle('has-link', hasLink);
+                editWebLinkBtn.style.display = hasLink ? 'inline-flex' : 'none';
+            };
+
+            refreshWebLinkUI();
+
+            webLinkBtn.onclick = (e) => {
+                e.stopPropagation();
+                if (videoWebUrl) {
+                    webLinkDialog.openExternalUrl(videoWebUrl);
+                } else {
+                    webLinkDialog.showVideoLinkDialog({
+                        folderPath: folder,
+                        videoName: vName,
+                        currentUrl: '',
+                        onSaved: (url) => {
+                            videoWebUrl = url;
+                            refreshWebLinkUI();
+                        }
+                    });
+                }
+            };
+
+            editWebLinkBtn.onclick = (e) => {
+                e.stopPropagation();
+                webLinkDialog.showVideoLinkDialog({
+                    folderPath: folder,
+                    videoName: vName,
+                    currentUrl: videoWebUrl,
+                    onSaved: (url) => {
+                        videoWebUrl = url;
+                        refreshWebLinkUI();
+                    }
+                });
+            };
+
+            videoItem.appendChild(webLinkBtn);
+            videoItem.appendChild(editWebLinkBtn);
 
             const playBtn = document.createElement('button');
             playBtn.className = 'action-btn';

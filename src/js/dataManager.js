@@ -265,6 +265,29 @@ const openCountsManager = {
     }
 };
 
+// 视频网页链接管理（按文件夹 + 视频文件名存储）
+const videoLinksManager = {
+    get(folderPath, videoName) {
+        const meta = getLocalMetadata(folderPath);
+        return (meta.videoLinks && meta.videoLinks[videoName]) || '';
+    },
+
+    set(folderPath, videoName, url) {
+        const meta = getLocalMetadata(folderPath);
+        const links = { ...(meta.videoLinks || {}) };
+        if (url) {
+            links[videoName] = url;
+        } else {
+            delete links[videoName];
+        }
+        saveLocalMetadata(folderPath, { videoLinks: links });
+    },
+
+    clear(folderPath, videoName) {
+        this.set(folderPath, videoName, '');
+    }
+};
+
 // 兴趣偏好管理 (感兴趣/不感兴趣)
 const interestManager = {
     getInterest(folderPath) {
@@ -333,6 +356,7 @@ module.exports = {
     likes: likesManager,
     dislikes: dislikesManager,
     openCounts: openCountsManager,
+    videoLinks: videoLinksManager,
     interest: interestManager,
     utils: utilsManager,
     initAllData,

@@ -613,6 +613,67 @@ select.search-input option {
     text-shadow: 0 0 5px var(--accent-emerald-glow);
 }
 
+/* 视频网页链接按钮 */
+.video-web-btn {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.video-web-btn.has-link {
+    color: var(--accent-emerald);
+    border-color: rgba(0, 245, 212, 0.25);
+    background: rgba(0, 245, 212, 0.06);
+}
+
+.video-web-btn.has-link:hover {
+    border-color: var(--accent-emerald);
+    background: rgba(0, 245, 212, 0.12);
+}
+
+.video-web-edit-btn {
+    flex-shrink: 0;
+    display: none;
+    padding: 2px 6px;
+    font-size: 11px;
+}
+
+/* 视频网页链接弹窗 */
+.video-link-content {
+    width: 460px;
+    max-width: 90vw;
+}
+
+.video-link-input.has-error {
+    border-color: #ff6b6b;
+}
+
+.video-link-error {
+    min-height: 1em;
+    color: #ff6b6b;
+    font-size: 0.78rem;
+}
+
+.video-link-clear-row {
+    display: flex;
+    justify-content: center;
+    margin-top: -8px;
+}
+
+.video-link-clear {
+    background: transparent;
+    border: none;
+    color: #ff8a8a;
+    cursor: pointer;
+    font-size: 0.8rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.video-link-clear:hover {
+    color: #ffb3b3;
+}
+
 /* FFMPEG 对话框样式 */
 .ffmpeg-dialog {
     position: fixed;
