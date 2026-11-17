@@ -7,7 +7,7 @@
   "main": "main.js",
   "scripts": {
     "dev": "npx electron main.js",
-    "test": "node --test test/search.test.js test/webLink.test.js",
+    "test": "node --test test/search.test.js test/webLink.test.js test/latestVideoTime.test.js",
     "build": "electron-builder build --windows",
     "dist": "electron-builder build --windows",
     "build:mac": "electron-builder build --mac --arm64",

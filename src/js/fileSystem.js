@@ -75,6 +75,43 @@ function getFilesInFolder(folder) {
     return files;
 }
 
+// 计算每个文件夹中最新视频的添加时间（用于“最新添加”排序）
+// 返回 Map<folderPath, timestamp>，没有视频的文件夹返回 0
+function buildLatestVideoTimeMap(folders) {
+    const map = new Map();
+    const videoExtensions = new Set(
+        ((config.fileTypes && config.fileTypes.videos) || []).map(ext => ext.toLowerCase())
+    );
+
+    (folders || []).forEach(folder => {
+        let latest = 0;
+
+        try {
+            fs.readdirSync(folder).forEach(file => {
+                const ext = path.extname(file).toLowerCase();
+                if (!videoExtensions.has(ext)) return;
+
+                try {
+                    const stats = fs.statSync(path.join(folder, file));
+                    // ctime 能反映“文件被移动/复制进文件夹”的时间，birthtime 反映文件创建时间
+                    const addedAt = Math.max(stats.birthtimeMs || 0, stats.ctimeMs || 0)
+                        || stats.mtimeMs
+                        || 0;
+                    if (addedAt > latest) latest = addedAt;
+                } catch (error) {
+                    // 忽略无法读取的视频文件
+                }
+            });
+        } catch (error) {
+            // 忽略无法读取的文件夹
+        }
+
+        map.set(folder, latest);
+    });
+
+    return map;
+}
+
 // 获取文件夹中的快捷方式
 function getShortcutsInFolder(folder) {
     const shortcuts = [];
@@ -204,6 +241,7 @@ module.exports = {
     getFoldersFromMultiplePaths,
     saveFoldersToFile,
     getFilesInFolder,
+    buildLatestVideoTimeMap,
     getShortcutsInFolder,
     getShortcutTarget,
     getFolderSize,

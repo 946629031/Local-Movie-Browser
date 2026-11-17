@@ -25,6 +25,7 @@ class AppState {
         this.tooltip = null; 
         this.longTimeUnopenedFolders = []; 
         this.isScanning = false; // 新增：正在扫描状态
+        this.latestVideoTimes = new Map(); // 每个文件夹内最新视频的添加时间
     }
 }
 
@@ -800,6 +801,8 @@ function startBackgroundScan(isManual = false) {
             appState.allFolders = newFolders;
             // 扫描完成后重建视频名索引，确保新增/删除的视频能被搜索到
             search.buildVideoIndex(newFolders);
+            // 重建每个文件夹内最新视频的添加时间，确保新加入的视频能排到最前
+            appState.latestVideoTimes = fileSystem.buildLatestVideoTimeMap(newFolders);
             appState.isScanning = false;
             
             // 只有手动刷新或原结果为空时才弹成功提示
@@ -888,8 +891,13 @@ function displayContent() {
     } else if (uiComponents.sortMode === 'recent-open') {
         foldersToUse = [...foldersToUse].sort((a, b) => dataManager.openCounts.getLastOpenTime(b) - dataManager.openCounts.getLastOpenTime(a));
     } else if (uiComponents.sortMode === 'recent-added') {
-        // 最新添加：直接复用影片文件夹卡片，按文件夹创建时间从新到旧排序
-        foldersToUse = [...foldersToUse].sort((a, b) => dataManager.utils.getBirthtime(b) - dataManager.utils.getBirthtime(a));
+        // 最新添加：按文件夹内最新视频的添加时间排序；没有视频时回退到文件夹创建时间
+        const latestVideoTimes = appState.latestVideoTimes || new Map();
+        foldersToUse = [...foldersToUse].sort((a, b) => {
+            const timeA = latestVideoTimes.get(a) || dataManager.utils.getBirthtime(a);
+            const timeB = latestVideoTimes.get(b) || dataManager.utils.getBirthtime(b);
+            return timeB - timeA;
+        });
     } else if (uiComponents.sortMode === 'long-time-unopened') {
         // 如果缓存为空，则重新生成随机排序
         if (!appState.longTimeUnopenedFolders || appState.longTimeUnopenedFolders.length === 0) {
