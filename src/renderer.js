@@ -309,42 +309,50 @@ function likeFolder(folderPath, event) {
 function showFfmpegDialog(videoPath, defaultDuration, callback) {
     const dialog = document.createElement('div');
     dialog.className = 'ffmpeg-dialog';
-    
+
     const videoName = path.basename(videoPath);
     const initialEndTime = defaultDuration || '00:01:00';
-    
+    const defaultStartTime = '00:00:03';
+
     dialog.innerHTML = `
         <div class="ffmpeg-dialog-content">
             <div class="ffmpeg-dialog-title">✂️ 复制切片命令</div>
             <div class="ffmpeg-dialog-subtitle">${videoName}</div>
-            
+
             <div class="ffmpeg-input-group">
-                <label>开始时间 (Start Time)</label>
-                <input type="text" id="ffmpeg-start-time" class="ffmpeg-input" value="00:00:00" placeholder="00:00:00">
+                <div class="start-time-header">
+                    <label>开始时间 (Start Time)</label>
+                    <label class="convert720-toggle" title="重编码为 720P: -vf scale=-2:720 -c:v libx264 -crf 20 -preset fast">
+                        <input type="checkbox" id="ffmpeg-convert-720">
+                        <span>转为720P</span>
+                    </label>
+                </div>
+                <input type="text" id="ffmpeg-start-time" class="ffmpeg-input" value="${defaultStartTime}" placeholder="00:00:00">
             </div>
-            
+
             <div class="ffmpeg-input-group">
                 <label>结束时间 (End Time)</label>
                 <input type="text" id="ffmpeg-end-time" class="ffmpeg-input" value="${initialEndTime}" placeholder="00:00:00">
             </div>
-            
+
             <div class="ffmpeg-dialog-actions">
                 <button class="ffmpeg-dialog-btn cancel">取消</button>
                 <button class="ffmpeg-dialog-btn confirm">复制并关闭</button>
             </div>
         </div>
     `;
-    
+
     document.body.appendChild(dialog);
-    
+
     const startInput = dialog.querySelector('#ffmpeg-start-time');
     const endInput = dialog.querySelector('#ffmpeg-end-time');
+    const convert720Checkbox = dialog.querySelector('#ffmpeg-convert-720');
     const cancelBtn = dialog.querySelector('.cancel');
     const confirmBtn = dialog.querySelector('.confirm');
-    
+
     startInput.focus();
     startInput.select();
-    
+
     const closeDialog = () => {
         dialog.classList.add('out');
         setTimeout(() => {
@@ -353,17 +361,19 @@ function showFfmpegDialog(videoPath, defaultDuration, callback) {
             }
         }, 300);
     };
-    
+
     cancelBtn.onclick = closeDialog;
-    
+
+    // 读取当前输入, 按勾选状态决定复制普通切片命令还是 720P 转码命令
     confirmBtn.onclick = () => {
-        const startTime = startInput.value.trim() || '00:00:00';
+        const startTime = startInput.value.trim() || defaultStartTime;
         const endTime = endInput.value.trim() || initialEndTime;
-        
-        callback(startTime, endTime);
+        const mode = convert720Checkbox.checked ? '720p' : 'copy';
+
+        callback(startTime, endTime, mode);
         closeDialog();
     };
-    
+
     // 允许回车确认
     [startInput, endInput].forEach(input => {
         input.addEventListener('keydown', (e) => {
@@ -609,7 +619,8 @@ function createFolderItem(folder) {
             const base = path.basename(v, ext);
             const dir = path.dirname(v);
             const outputPath = path.join(dir, base + '_剪辑' + ext);
-            const ffmpegCmd = `ffmpeg -ss 00:00:00 -i "${v}" -to 00:37:49 -c copy "${outputPath}"`;
+            const output720Path = path.join(dir, base + '_720P' + ext);
+            const ffmpegCmd = `ffmpeg -ss 00:00:03 -i "${v}" -to 00:37:49 -c copy "${outputPath}"`;
 
             const cmdRow = document.createElement('div');
             cmdRow.className = 'ffmpeg-row';
@@ -635,11 +646,17 @@ function createFolderItem(folder) {
                     const durationSec = await getVideoDuration(v);
                     const durationStr = formatSecondsToTime(durationSec);
                     
-                    showFfmpegDialog(v, durationStr, (start, end) => {
-                        const finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -c copy "${outputPath}"`;
+                    showFfmpegDialog(v, durationStr, (start, end, mode) => {
+                        let finalCmd;
+                        if (mode === '720p') {
+                            // 720P 重编码: x264 软件编码, CRF 20 恒定质量, fast 预设, 宽度取偶数避免绿边
+                            finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -vf "scale=-2:720" -c:v libx264 -crf 20 -preset fast -c:a copy "${output720Path}"`;
+                        } else {
+                            finalCmd = `ffmpeg -ss ${start} -i "${v}" -to ${end} -c copy "${outputPath}"`;
+                        }
                         const { clipboard } = require('electron');
                         clipboard.writeText(finalCmd);
-                        showToast('FFMPEG 命令已复制 (自定义时间)', 'success');
+                        showToast(mode === '720p' ? '720P 转码命令已复制' : 'FFMPEG 命令已复制 (自定义时间)', 'success');
                     });
                 } finally {
                     copyBtn.innerHTML = originalBtnText;

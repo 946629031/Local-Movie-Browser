@@ -748,6 +748,31 @@ select.search-input option {
     background: rgba(255, 255, 255, 0.08);
 }
 
+/* 开始时间 label 行, 右侧 720P 勾选 */
+.start-time-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.convert720-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.convert720-toggle input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent-purple);
+    cursor: pointer;
+}
+
 .ffmpeg-dialog-actions {
     display: flex;
     gap: 12px;
