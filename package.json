@@ -50,7 +50,8 @@
         }
       ],
       "category": "public.app-category.video",
-      "identity": null
+      "identity": null,
+      "icon": "build/icon.icns"
     },
     "nsis": {
       "oneClick": false,
@@ -62,7 +63,8 @@
     "files": [
       "main.js",
       "src/**/*",
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "build/icon.png"
     ]
   }
 }

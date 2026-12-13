@@ -52,6 +52,7 @@ function createWindow() {
     const win = new BrowserWindow({
         width: 1600,
         height: 960,
+        icon: path.join(__dirname, 'build/icon.png'),
         titleBarStyle: 'hidden',
         titleBarOverlay: {
             color: '#0a0a0c',
