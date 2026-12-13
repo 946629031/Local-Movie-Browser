@@ -114,7 +114,7 @@ test('拆分后每个子文件夹只有一个视频，截图跟随，其他图�
     assert.ok(!fs.existsSync(path.join(folder, '影片2.mp4')));
 });
 
-test('文件夹级元数据复制到每个子文件夹，网页链接只跟对应视频走', () => {
+test('拆分后行为计数重置，内容属性继承，网页链接只跟对应视频走', () => {
     const root = makeTempDir();
     const folder = makeMovieFolder(root, '合集A', ['影片1.mp4', '影片2.mp4']);
 
@@ -141,10 +141,12 @@ test('文件夹级元数据复制到每个子文件夹，网页链接只跟对�
     const meta2 = JSON.parse(fs.readFileSync(path.join(folder, '合集A - 影片2', '.movie_data.json'), 'utf-8'));
 
     [meta1, meta2].forEach(meta => {
-        assert.equal(meta.likes, 5);
-        assert.equal(meta.dislikes, 2);
-        assert.equal(meta.openCount, 3);
-        assert.equal(meta.lastOpenTime, 123456);
+        // 行为计数不继承：拆分后的影片是新实体，从 0 开始
+        assert.equal(meta.likes, undefined);
+        assert.equal(meta.dislikes, undefined);
+        assert.equal(meta.openCount, undefined);
+        assert.equal(meta.lastOpenTime, undefined);
+        // 内容属性继承：描述影片本身的信息依然成立
         assert.deepEqual(meta.favorites, ['动作']);
         assert.deepEqual(meta.actors, ['演员甲']);
         assert.equal(meta.interest, 'interested');
@@ -155,6 +157,7 @@ test('文件夹级元数据复制到每个子文件夹，网页链接只跟对�
 
     const parentMeta = JSON.parse(fs.readFileSync(path.join(folder, '.movie_data.json'), 'utf-8'));
     assert.deepEqual(parentMeta.videoLinks, {});
+    // 原文件夹的历史计数保留
     assert.equal(parentMeta.likes, 5);
 });
 

@@ -3,16 +3,16 @@ const path = require('path');
 const config = require('./config');
 const screenshot = require('./screenshot');
 
-// 拆分时随视频一起复制的文件夹级元数据
-const METADATA_FIELDS = [
-    'likes',
-    'dislikes',
-    'openCount',
-    'lastOpenTime',
+// 拆分时随视频一起继承的内容属性：描述影片本身，拆分后依然成立
+const INHERIT_METADATA_FIELDS = [
     'favorites',
     'actors',
     'interest'
 ];
+
+// 行为计数（likes / dislikes / openCount / lastOpenTime）不继承：
+// 它们衡量的是原文件夹被浏览、点赞的次数，拆分后的影片是新实体，应从 0 开始，
+// 否则每个子影片都会凭空复制一份父文件夹的历史统计。
 
 function getVideoExtensions() {
     return new Set(
@@ -159,9 +159,10 @@ function splitFolder(folder) {
                 }
             });
 
-            // 文件夹级数据复制一份，视频专属链接只带自己的
+            // 只继承内容属性；行为计数不复制，让新影片从 0 开始
+            // 视频专属链接只带自己的
             const metadata = {};
-            METADATA_FIELDS.forEach(field => {
+            INHERIT_METADATA_FIELDS.forEach(field => {
                 if (plan.parentMeta[field] !== undefined) {
                     metadata[field] = plan.parentMeta[field];
                 }
